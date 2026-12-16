@@ -4,7 +4,7 @@ import {
   ArrowLeft, Box, Check, ChevronDown, CircleHelp, Crosshair, Download,
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
-  Scan, Scissors, Sun, UploadCloud, X,
+  Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -47,6 +47,7 @@ export default function CadViewerPage() {
   const PALETTE = ['#d7e4f2', '#f1f5f9', '#f2c6b8', '#e7a6b8', '#e7d494', '#a7c9bc', '#93bde5', '#6f7e96'];
   const [transformMode, setTransformMode] = useState(null);
   const [uniformScale, setUniformScale] = useState(true);
+  const [history, setHistory] = useState({ undo: 0, redo: 0 });
   const [sectionMode, setSectionMode] = useState(false);
   const [sectionCuts, setSectionCuts] = useState({ top: 0, bottom: 0, left: 0, right: 0 });
 
@@ -64,6 +65,7 @@ export default function CadViewerPage() {
             setTransformScope(parts.length > 1 ? 'multi' : parts.length === 1 ? 'part:' + parts[0].id : null);
           },
           onTransformChange: (info) => { if (!cancelled) setModel(info); },
+          onHistoryChange: (next) => { if (!cancelled) setHistory(next); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onOrientation: (matrix) => {
             if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
@@ -201,7 +203,7 @@ export default function CadViewerPage() {
   const updateColor = (hex) => {
     const engine = viewerRef.current;
     if (!engine || !selected?.length) return;
-    selected.forEach((part) => engine.setPartColor(part.id, hex));
+    engine.setPartsColor(selected.map((part) => part.id), hex);
     setModel(engine.modelInfo());
   };
   const changeTransformMode = (mode) => {
@@ -260,10 +262,26 @@ export default function CadViewerPage() {
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) return;
+      const target = event.target;
+      const editing = target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName);
+      if (editing || event.altKey) return;
       const key = event.key.toLowerCase();
-      if (key === 'f') viewerRef.current?.fit();
+      const engine = viewerRef.current;
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && key === 'z') {
+        if (engine?.undo()) event.preventDefault();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && (key === 'y' || (event.shiftKey && key === 'z'))) {
+        if (engine?.redo()) event.preventDefault();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) return;
+      if (key === 'delete' || key === 'backspace') {
+        if (engine?.deleteSelected()) event.preventDefault();
+        return;
+      }
+      if (['BUTTON'].includes(target?.tagName)) return;
+      if (key === 'f') engine?.fit();
       else if (key === '1') changeView('iso');
       else if (key === '2') changeView('front');
       else if (key === '3') changeView('top');
@@ -365,7 +383,15 @@ export default function CadViewerPage() {
                     </div>
                     <div className="cad-layer-opacity">
                       <label htmlFor={'opacity-' + layer.id}>Transparência</label>
-                      <input id={'opacity-' + layer.id} type="range" min="0" max="100" step="1" value={100 - layer.opacity} onChange={(event) => updateOpacity(layer.id, 100 - Number(event.target.value))} aria-label={'Transparência de ' + layer.name} />
+                      <input id={'opacity-' + layer.id} type="range" min="0" max="100" step="1" value={100 - layer.opacity}
+                        onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                        onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                        onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                        onBlur={() => viewerRef.current?.endHistoryGesture()}
+                        onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                        onKeyUp={() => viewerRef.current?.endHistoryGesture()}
+                        onChange={(event) => updateOpacity(layer.id, 100 - Number(event.target.value))}
+                        aria-label={'Transparência de ' + layer.name} />
                       <output>{100 - layer.opacity}%</output>
                     </div>
                     {model.parts.filter((part) => part.layerId === layer.id).map((part) => (
@@ -475,6 +501,8 @@ export default function CadViewerPage() {
               <div className="cad-inspector-tools">
                 <div className="cad-property-label">FERRAMENTAS</div>
                 <div className="cad-inspector-tool-grid">
+                  <button type="button" onClick={() => viewerRef.current?.undo()} disabled={!hasModel || !history.undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer alteração"><Undo2 size={17}/><span>Desfazer</span></button>
+                  <button type="button" onClick={() => viewerRef.current?.redo()} disabled={!hasModel || !history.redo} title="Refazer (Ctrl+Y)" aria-label="Refazer alteração"><Redo2 size={17}/><span>Refazer</span></button>
                   <button type="button" onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar (F)"><Focus size={17}/><span>Enquadrar</span></button>
                   <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Vista isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
                   <button type="button" onClick={() => changeMeasure(!measureMode)} disabled={!hasModel} className={measureMode ? 'cad-tool-active' : ''} aria-pressed={measureMode} title="Medir entre dois pontos"><Ruler size={17}/><span>Medir</span></button>
@@ -515,6 +543,9 @@ export default function CadViewerPage() {
                     <label className="cad-color-input" title="Escolher uma cor personalizada">
                       <input type="color" aria-label="Selecionar cor dos objetos selecionados"
                         disabled={!selected?.length}
+                        onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                        onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                        onBlur={() => viewerRef.current?.endHistoryGesture()}
                         value={model.parts.find((part) => part.id === selected?.[0]?.id)?.color || '#d7e4f2'}
                         onChange={(event) => updateColor(event.target.value)} />
                       <span>Personalizar</span>
@@ -625,6 +656,8 @@ export default function CadViewerPage() {
               <li><strong>Escala:</strong> arraste as alças e use o cadeado para preservar as proporções ou liberar a alteração independente dos eixos.</li>
               <li><strong>Seleção:</strong> clique numa peça para selecioná-la. Segure Shift e clique em outras peças para adicionar ou remover da seleção; todas recebem contorno azul.</li>
               <li><strong>Cores:</strong> aplique uma cor personalizada ou uma cor rápida a todas as peças selecionadas.</li>
+              <li><strong>Histórico:</strong> Ctrl+Z desfaz e Ctrl+Y refaz transformações, cores, opacidade, visibilidade e exclusões. Também há botões em Ferramentas.</li>
+              <li><strong>Excluir:</strong> selecione uma ou mais peças e pressione Delete. A exclusão pode ser desfeita.</li>
               <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
               <li><strong>Recorte:</strong> ative em Propriedades e deslize os quatro controles nas bordas do canvas. É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
