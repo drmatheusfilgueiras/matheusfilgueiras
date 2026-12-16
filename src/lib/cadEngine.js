@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
-const CAD_BLUE = 0x91b9e6;
+
+// A restrained studio rig improves the sense of volume without altering CAD geometry.
 
 function materialsOf(mesh) {
   return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -51,7 +52,12 @@ export class CadEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.4;
+    this.renderer.toneMappingExposure = 1.23;
+    // r187: PCFShadowMap already has soft filtering. Render only after model changes.
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.domElement.className = 'cad-canvas';
     this.renderer.domElement.setAttribute('aria-label', 'Área de visualização 3D');
     container.appendChild(this.renderer.domElement);
@@ -73,13 +79,33 @@ export class CadEngine {
     this.controls.target.set(0, 0, 0);
     this.controls.update();
 
-    this.scene.add(new THREE.HemisphereLight(0xc8e5ff, 0x25344c, 2.0));
-    const key = new THREE.DirectionalLight(0xffffff, 3.0);
-    key.position.set(120, -160, 220);
-    this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0xaac8ff, 1.35);
+    // Less uniform ambient light makes cavities, curvature and edges easier to read.
+    this.scene.add(new THREE.HemisphereLight(0xd8eaff, 0x25344c, 1.45));
+    this.keyLight = new THREE.DirectionalLight(0xffffff, 2.45);
+    this.keyLight.position.set(120, -160, 220);
+    this.keyLight.castShadow = true;
+    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.bias = -0.00012;
+    this.keyLight.shadow.radius = 2.1;
+    this.scene.add(this.keyLight);
+    this.scene.add(this.keyLight.target);
+
+    const fill = new THREE.DirectionalLight(0xb5d4ff, 0.88);
     fill.position.set(-100, 130, 70);
     this.scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xe6f2ff, 0.58);
+    rim.position.set(-80, 90, 150);
+    this.scene.add(rim);
+
+    // Transparent floor: it receives the model shadow without becoming a solid slab.
+    this.shadowFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.ShadowMaterial({ color: 0x020913, opacity: 0.27, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.shadowFloor.receiveShadow = true;
+    this.shadowFloor.visible = false;
+    this.shadowFloor.renderOrder = 1;
+    this.scene.add(this.shadowFloor);
 
     this.grid = new THREE.GridHelper(500, 50, 0x4b6887, 0x304357);
     this.grid.rotation.x = Math.PI / 2;
@@ -141,6 +167,8 @@ export class CadEngine {
       this.model = null;
     }
     this.parts = [];
+    this.shadowFloor.visible = false;
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   loadModel(model) {
@@ -154,6 +182,8 @@ export class CadEngine {
       object.userData.cadPartId = id;
       object.name = object.name || 'Peça ' + id;
       object.visible = true;
+      object.castShadow = true;
+      object.receiveShadow = true;
       parts.push({ id, name: object.name, triangles: count, object });
       materialsOf(object).forEach((material) => {
         material.wireframe = this.wireframe;
@@ -179,6 +209,25 @@ export class CadEngine {
     this.grid.scale.setScalar(extent / 120);
     this.grid.position.z = -size.z / 2 - extent * 0.01;
     this.axes.scale.setScalar(extent / 120);
+
+    this.shadowFloor.scale.set(extent * 2.5, extent * 2.5, 1);
+    this.shadowFloor.position.set(0, 0, -size.z / 2 - extent * 0.004);
+    this.shadowFloor.visible = true;
+
+    // Fit the directional shadow camera to the imported model, not a fixed-sized box.
+    const lightDistance = extent * 3.5;
+    this.keyLight.position.set(extent * 1.35, -extent * 1.5, lightDistance);
+    const shadowCamera = this.keyLight.shadow.camera;
+    const halfSpan = extent * 1.7;
+    shadowCamera.left = -halfSpan;
+    shadowCamera.right = halfSpan;
+    shadowCamera.top = halfSpan;
+    shadowCamera.bottom = -halfSpan;
+    shadowCamera.near = Math.max(extent * 0.03, 0.00001);
+    shadowCamera.far = extent * 8;
+    shadowCamera.updateProjectionMatrix();
+    this.keyLight.shadow.normalBias = extent * 0.00045;
+    this.renderer.shadowMap.needsUpdate = true;
     model.position.sub(center);
     this.scene.add(model);
     this.model = model;
@@ -258,6 +307,7 @@ export class CadEngine {
     this.isDark = value === 'dark';
     this.scene.background.set(this.isDark ? 0x121d2b : 0xf0f4f9);
     this.grid.material.opacity = this.isDark ? 0.5 : 0.32;
+    this.shadowFloor.material.opacity = this.isDark ? 0.27 : 0.16;
     if (this.edgesVisible) this.updateEdges();
   }
 
@@ -266,6 +316,7 @@ export class CadEngine {
     this.parts.forEach(({ object }) => materialsOf(object).forEach((mat) => {
       mat.wireframe = this.wireframe;
     }));
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   setEdges(value) {
@@ -320,6 +371,7 @@ export class CadEngine {
     const part = this.parts.find((item) => item.id === id);
     if (part) {
       part.object.visible = !!visible;
+      this.renderer.shadowMap.needsUpdate = true;
       if (!visible && this.selected === part.object) this.selectPart(null);
     }
   }
@@ -400,6 +452,8 @@ export class CadEngine {
     this.clearModel();
     disposeMesh(this.grid);
     disposeMesh(this.axes);
+    disposeMesh(this.shadowFloor);
+    this.keyLight.shadow.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

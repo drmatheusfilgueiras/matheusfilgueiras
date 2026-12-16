@@ -17,6 +17,7 @@ O módulo STEP é solicitado somente quando necessário. Não há conversão por
 - Rotação, zoom, panorâmica, enquadramento e modos perspectiva/ortográfico.
 - Vistas isométrica, frente, trás, topo, base, esquerda e direita.
 - Grade, eixos, arestas, malha de arame e fundos claro/escuro.
+- Iluminação de estúdio com luz principal, preenchimento e recorte; sombras suaves projetadas em um plano transparente sob o objeto. O tamanho da luz e da área de sombra se ajusta automaticamente às dimensões do modelo. A sombra é recalculada na importação ou ao alterar visibilidade, evitando recomputação desnecessária a cada quadro.
 - Lista de componentes, seleção e ocultação de peças.
 - Dimensões do volume envolvente, contagem de peças e triângulos.
 - Distância reta entre dois pontos sobre superfícies trianguladas.
