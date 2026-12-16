@@ -399,3 +399,10 @@
 .cad-color-palette button { width: 100%; aspect-ratio: 1; border-radius: 7px; border: 1px solid #94a3b833; transition: transform .15s, box-shadow .15s; }
 .cad-color-palette button:hover { transform: scale(1.13); box-shadow: 0 0 0 2px #91bff4; }
 .cad-color-palette button:focus-visible { outline: 3px solid #5b9de8; outline-offset: 2px; }
+
+/* Click-only object picking; Shift-click adds or removes pieces. */
+.cad-clear-selection { align-self: flex-start; margin-top: 4px; font-size: 11px; font-weight: 700; color: #0869d2; }
+.cad-clear-selection:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cad-selection-target small { overflow-wrap: anywhere; }
+.cad-transform-actions button:disabled, .cad-color-palette button:disabled { cursor: not-allowed; opacity: .45; transform: none; }
+.cad-color-input:has(input:disabled) { opacity: .5; cursor: not-allowed; }
