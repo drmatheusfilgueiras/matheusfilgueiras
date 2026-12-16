@@ -252,6 +252,7 @@ export class CadEngine {
       else this.controls.update();
       if (this.sectionEnabled) this.updateSectionPlanes();
       this.positionTransformReadout();
+      this.positionMeasurementLabels();
       this.renderer.render(this.scene, this.camera);
     });
     this.notifyOrientation();
@@ -1193,7 +1194,6 @@ export class CadEngine {
         if (direction.lengthSq() < 1e-10) direction.set(Math.cos(Number(part.id) * 2.4), Math.sin(Number(part.id) * 2.4), .3);
         direction.normalize();
         // Store local-space origins so restoring 0 always gives the exact initial assembly.
-        const worldStart = part.pivot.getWorldPosition(new THREE.Vector3());
         const parent = part.pivot.parent;
         parent.updateWorldMatrix(true, false);
         const worldOffset = Math.max(bounds.getSize(new THREE.Vector3()).length() * .9, 1);
@@ -1224,6 +1224,7 @@ export class CadEngine {
 
   clearAllMeasurements() {
     for (const measurement of this.measurements) {
+      measurement.label?.remove();
       for (const item of measurement.objects) {
         this.overlay.remove(item);
         disposeMesh(item);
@@ -1236,12 +1237,26 @@ export class CadEngine {
   removeMeasurement(id) {
     const i = this.measurements.findIndex((item) => item.id === id);
     if (i < 0) return;
+    this.measurements[i].label?.remove();
     for (const item of this.measurements[i].objects) {
       this.overlay.remove(item);
       disposeMesh(item);
     }
     this.measurements.splice(i, 1);
     this.callbacks.onMeasurementsChange?.(this.measurements.map(({ id, type, value }) => ({ id, type, value })));
+  }
+
+  positionMeasurementLabels() {
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    for (const item of this.measurements) {
+      const p = item.anchor.clone().project(this.camera);
+      const visible = p.z >= -1 && p.z <= 1 && Math.abs(p.x) <= 1.1 && Math.abs(p.y) <= 1.1;
+      item.label.hidden = !visible;
+      if (!visible) continue;
+      item.label.style.left = ((p.x + 1) * .5 * width) + 'px';
+      item.label.style.top = ((1 - p.y) * .5 * height - 14) + 'px';
+    }
   }
 
   setMeasure(enabled) {
@@ -1345,7 +1360,16 @@ export class CadEngine {
     line.renderOrder = 3;
     this.overlay.add(line);
     objects.push(line);
-    this.measurements.push({ id: this.nextMeasurementId++, type, value, objects });
+    const label = document.createElement('span');
+    label.className = 'cad-dimension-label';
+    const unit = type === 'angle' ? '°' : this.callbacks.getMeasurementUnit?.() || '';
+    const number = value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    label.textContent = number + (unit === '°' ? '°' : unit ? ' ' + unit : '');
+    label.style.pointerEvents = 'none';
+    this.container.appendChild(label);
+    const anchor = type === 'angle' ? this.measurePoints[1].clone()
+      : this.measurePoints[0].clone().add(this.measurePoints[1]).multiplyScalar(.5);
+    this.measurements.push({ id: this.nextMeasurementId++, type, value, objects, label, anchor });
     this.markers = [];
     this.measurePoints = [];
     this.callbacks.onMeasurementsChange?.(this.measurements.map(({ id, type, value: number }) => ({ id, type, value: number })));
