@@ -517,7 +517,7 @@ export class CadEngine {
         mat.emissiveIntensity = 0.35;
       });
     }
-    this.callbacks.onSelect?.(part ? { id: part.id, name: part.name, triangles: part.triangles } : null);
+    this.callbacks.onSelect?.(part ? { id: part.id, layerId: part.layerId, name: part.name, triangles: part.triangles } : null);
   }
 
   setPartVisible(id, visible) {
