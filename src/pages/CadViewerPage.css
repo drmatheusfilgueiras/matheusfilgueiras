@@ -421,3 +421,26 @@
   .cad-section-right { height: min(180px,calc(100% - 160px)); }
   .cad-section-slider { font-size: 8px; }
 }
+
+/* Numeric readout travels with the transform gizmo, never obscures pointer input. */
+.cad-transform-readout {
+  position: absolute;
+  z-index: 12;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(12, 27, 45, 0.92);
+  color: #f2f8ff;
+  border: 1px solid rgba(137, 195, 244, .55);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  box-shadow: 0 4px 16px #08172855;
+}
+.cad-transform-readout[hidden] { display: none !important; }
