@@ -5,6 +5,7 @@ import { Helmet } from 'react-helmet';
 import AppleTestPage from './pages/AppleTestPage';
 import UnidosBravuraPage from './pages/UnidosBravuraPage';
 import PreValidationBookPage from './pages/PreValidationBookPage';
+import CadViewerPage from './pages/CadViewerPage';
 import { AboutPage, ContactPage, PrivacyPage, TermsPage } from './components/PublicInfoPages';
 
 const PUBLIC_PAGES = {
@@ -14,7 +15,8 @@ const PUBLIC_PAGES = {
   '/privacidade': PrivacyPage,
   '/termos': TermsPage,
   '/unidos_pela_bravura': UnidosBravuraPage,
-  '/pre_validation_book': PreValidationBookPage
+  '/pre_validation_book': PreValidationBookPage,
+  '/visualizador3d': CadViewerPage
 };
 
 export function renderPage(pathname) {
