@@ -6,7 +6,7 @@ Ferramenta de visualização e montagem de modelos CAD integrada ao portfólio R
 
 - STL binário ou ASCII: Three.js e STLLoader.
 - OBJ: Three.js e OBJLoader. Grupos e malhas são carregados; materiais externos MTL e texturas externas não são buscados automaticamente.
-- PLY ASCII e binário (little-endian ou big-endian): Three.js e PLYLoader. Malhas com faces são trianguladas para inspeção. Cores por vértice são preservadas quando presentes, inclusive em escaneamentos odontológicos.
+- PLY ASCII e binário (little-endian ou big-endian): Three.js e PLYLoader. Malhas com faces são trianguladas para inspeção. Cores por vértice são preservadas quando presentes, inclusive em escaneamentos odontológicos. Nos modelos sem normais, a importação calcula normais suavizadas entre vértices coincidentes (até 900 mil vértices para limitar a memória), sem editar as coordenadas ou as cores. Malhas com normais fornecidas pelo scanner conservam os dados originais.
 - STEP / STP: @sunbox/occt-import-js (OpenCascade, LGPL-2.1) transforma o B-Rep em malhas triangulares dentro de Web Worker. O módulo WebAssembly é servido do próprio domínio; os arquivos não são enviados a servidores.
 - Three.js (MIT): renderização local em WebGL.
 
@@ -106,3 +106,9 @@ O processamento usa uma hierarquia espacial de triângulos (BVH) em memória par
 ## Coordenadas originais e modelos odontológicos em oclusão
 
 Cada camada importada preserva as posições e transformações de seu arquivo, sem translação automática ao centro da cena. Isso permite carregar, por exemplo, malhas da arcada superior e inferior que tenham sido exportadas no **mesmo referencial de coordenadas** e manter sua relação oclusal original. O encaixe correto depende da exportação: arquivos enviados por sistemas distintos ou com matrizes de referência diferentes não serão alinhados automaticamente. O recurso **Enquadrar** move a câmera para o centro dos limites combinados e não modifica nenhum objeto. Movimentos feitos manualmente com os manipuladores continuam independentes e podem ser desfeitos com Ctrl+Z.
+
+## Definição de superfícies PLY
+
+- O importador PLY utiliza acabamento fosco (metalness 0, roughness 0,88) para reduzir reflexos excessivos durante a inspeção de superfícies dentárias.
+- Se o arquivo não possui normais, vértices da mesma posição recebem normais médias a partir de triângulos adjacentes, reduzindo marcas artificiais entre faces em escaneamentos não indexados. A geometria de origem, topologia e cores por vértice permanecem iguais; a alteração é somente de iluminação/sombreamento.
+- Se o arquivo já fornece normais, o visualizador as respeita; modelos acima do limite de suavização mantêm a alternativa convencional para evitar alocação excessiva. O ajuste não inventa detalhes ausentes nem aumenta a resolução real da malha.
