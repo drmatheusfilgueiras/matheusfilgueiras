@@ -186,13 +186,14 @@ export class CadEngine {
 
     this.startPointer = null;
     this.pointerDown = (event) => {
-      this.startPointer = { x: event.clientX, y: event.clientY };
+      this.startPointer = { x: event.clientX, y: event.clientY, onGizmo: !!this.transformControls.axis };
     };
     this.pointerUp = (event) => {
       if (!this.startPointer) return;
       const distance = Math.hypot(event.clientX - this.startPointer.x, event.clientY - this.startPointer.y);
+      const onGizmo = this.startPointer.onGizmo;
       this.startPointer = null;
-      if (distance > 5 || event.button !== 0 || !this.parts.length) return;
+      if (onGizmo || distance > 5 || event.button !== 0 || !this.parts.length || this.transformDragging) return;
       this.handlePick(event);
     };
     this.renderer.domElement.addEventListener('pointerdown', this.pointerDown);
@@ -284,6 +285,7 @@ export class CadEngine {
     this.nextLayerId = 1;
     this.transformControls.detach();
     this.transformHelper.visible = false;
+    this.groupDrag = null;
     this.shadowFloor.visible = false;
     this.renderer.shadowMap.needsUpdate = true;
   }
@@ -511,7 +513,6 @@ export class CadEngine {
     if (index < 0) return this.modelInfo();
     const layer = this.layers[index];
     this.selectParts([...this.selectedIds].filter((partId) => !layer.parts.some((part) => part.id === partId)));
-    if (this.transformScope === 'layer' + id || this.transformScope === id || (this.transformScope.startsWith('part:') && layer.parts.some((part) => 'part:' + part.id === this.transformScope))) this.setTransformTarget('all', 'all');
     this.clearMeasurement();
     if (this.transformControls.object === layer.group) this.transformControls.detach();
     this.model.remove(layer.group);
@@ -521,7 +522,7 @@ export class CadEngine {
     if (!this.layers.length) this.clearModel();
     else {
       this.refreshBounds();
-      this.setTransformTarget('all', 'all');
+      this.selectParts([...this.selectedIds]);
     }
     return this.model ? this.modelInfo() : null;
   }
