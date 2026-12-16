@@ -486,3 +486,16 @@ test('thickness heatmap preserves geometry and materials and shows a graded lege
   assert.match(jsx, /Limpar análise e restaurar cores/);
   assert.match(css, /cad-thickness-gradient/);
 });
+
+test('dense dental mesh analysis uses spatial acceleration and a bounded work budget', async () => {
+  const analysis = await read('src/lib/cadAnalysis.js');
+  assert.match(analysis, /function buildRayIndex\(mesh\)/);
+  assert.match(analysis, /function rayBox\(/);
+  assert.match(analysis, /function rayTriangle\(/);
+  assert.match(analysis, /function rayIntersections\(/);
+  assert.match(analysis, /function buildNearestTree\(/);
+  assert.match(analysis, /function nearest\(/);
+  assert.match(analysis, /const MAX_TRIANGLES = 900000/);
+  assert.match(analysis, /const MAX_SAMPLES = 240/);
+  assert.doesNotMatch(analysis, /new THREE\.Raycaster\(/);
+});
