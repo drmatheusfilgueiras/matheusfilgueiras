@@ -538,7 +538,7 @@ export default function CadViewerPage() {
                   <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Vista isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
                   <button type="button" onClick={() => changeMeasure(!measureMode)} disabled={!hasModel} className={measureMode ? 'cad-tool-active' : ''} aria-pressed={measureMode} title="Medições avançadas"><Ruler size={17}/><span>Medir</span></button>
                   <button type="button" onClick={() => setExpandedView((amount) => { const next = amount ? 0 : 35; viewerRef.current?.setExplode(next); return next; })}
-                    disabled={!hasModel} className={expandedView ? 'cad-tool-active' : ''} aria-pressed={expandedView > 0}
+                    disabled={!hasModel || model.parts.length < 2} className={expandedView ? 'cad-tool-active' : ''} aria-pressed={expandedView > 0}
                     title="Separar temporariamente os componentes"><Expand size={17}/><span>Vista expandida</span></button>
                   <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Salvar captura PNG"><Download size={17}/><span>Capturar</span></button>
                   <button type="button" onClick={toggleSection} disabled={!hasModel}
@@ -661,7 +661,7 @@ export default function CadViewerPage() {
               <div className="cad-expanded-view">
                 <div className="cad-property-label">VISTA EXPANDIDA</div>
                 <label htmlFor="cad-expand-amount">Separação dos componentes <strong>{expandedView}%</strong></label>
-                <input id="cad-expand-amount" type="range" min="0" max="100" step="1" value={expandedView}
+                <input id="cad-expand-amount" type="range" min="0" max="100" step="1" value={expandedView} disabled={model.parts.length < 2}
                   onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
                   onPointerUp={() => viewerRef.current?.endHistoryGesture()}
                   onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
@@ -670,7 +670,7 @@ export default function CadViewerPage() {
                   onKeyUp={() => viewerRef.current?.endHistoryGesture()}
                   onChange={(event) => changeExpandedView(event.target.value)}/>
                 <button type="button" onClick={() => changeExpandedView(0)} disabled={!expandedView}>Restaurar montagem</button>
-                <small>A separação é temporária e não altera a geometria original.</small>
+                <small>{model.parts.length < 2 ? 'Adicione pelo menos duas peças para expandir a montagem.' : 'A separação é temporária e não altera a geometria original.'}</small>
               </div>
             </div>
           )}
