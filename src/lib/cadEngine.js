@@ -67,6 +67,7 @@ export class CadEngine {
     this.historySuspended = false;
     this.dragBefore = null;
     this.historyLimit = 60;
+    this.gestureBefore = null;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -291,6 +292,7 @@ export class CadEngine {
     this.undoStack = [];
     this.redoStack = [];
     this.dragBefore = null;
+    this.gestureBefore = null;
     this.clearMeasurement();
     this.selectParts([]);
     if (this.model) {
@@ -418,8 +420,18 @@ export class CadEngine {
     };
   }
 
+  beginHistoryGesture() {
+    if (!this.gestureBefore && this.model) this.gestureBefore = this.captureState();
+  }
+
+  endHistoryGesture() {
+    const before = this.gestureBefore;
+    this.gestureBefore = null;
+    if (before) this.recordChange(before);
+  }
+
   recordChange(before) {
-    if (this.historySuspended || !before) return;
+    if (this.historySuspended || this.gestureBefore || !before) return;
     if (JSON.stringify(before) === JSON.stringify(this.captureState())) return;
     this.undoStack.push(before);
     if (this.undoStack.length > this.historyLimit) this.undoStack.shift();
@@ -441,11 +453,12 @@ export class CadEngine {
     for (const state of snapshot.layers) {
       const layer = this.layers.find((item) => item.id === state.id);
       if (!layer) continue;
-      layer.deleted = state.deleted;
+      layer.deleted = false;
       layer.visible = state.visible;
       layer.group.visible = state.visible && !state.deleted;
       restoreTransform(layer.group, state.transform);
       this.setLayerOpacity(layer.id, state.opacity);
+      layer.deleted = state.deleted;
     }
     for (const state of snapshot.parts) {
       const part = this.parts.find((item) => item.id === state.id);
@@ -466,6 +479,7 @@ export class CadEngine {
   }
 
   undo() {
+    this.endHistoryGesture();
     if (!this.undoStack.length || !this.model) return false;
     const current = this.captureState();
     const previous = this.undoStack.pop();
@@ -476,6 +490,7 @@ export class CadEngine {
   }
 
   redo() {
+    this.endHistoryGesture();
     if (!this.redoStack.length || !this.model) return false;
     const current = this.captureState();
     const next = this.redoStack.pop();
@@ -587,7 +602,7 @@ export class CadEngine {
   refreshBounds() {
     if (!this.model) return;
     const bounds = new THREE.Box3();
-    for (const layer of this.layers) if (layer.visible) bounds.expandByObject(layer.group);
+    for (const layer of this.layers) if (layer.visible && !layer.deleted) bounds.expandByObject(layer.group);
     if (bounds.isEmpty()) {
       this.shadowFloor.visible = false;
       return;
@@ -601,7 +616,7 @@ export class CadEngine {
     this.axes.scale.setScalar(extent / 120);
     this.shadowFloor.scale.set(extent * 2.5, extent * 2.5, 1);
     this.shadowFloor.position.set(center.x, center.y, bounds.min.z - extent * 0.004);
-    this.shadowFloor.visible = this.layers.some((layer) => layer.visible && layer.opacity === 100);
+    this.shadowFloor.visible = this.layers.some((layer) => layer.visible && !layer.deleted && layer.opacity === 100);
     const lightDistance = extent * 3.5;
     this.keyLight.position.set(center.x + extent * 1.35, center.y - extent * 1.5, center.z + lightDistance);
     this.keyLight.target.position.copy(center);
@@ -659,6 +674,20 @@ export class CadEngine {
     materialsOf(part.object).forEach((material) => {
       if (material.color) material.color.copy(next);
     });
+    this.recordChange(before);
+    return this.modelInfo();
+  }
+
+  setPartsColor(ids, hex) {
+    if (!Array.isArray(ids) || !/^#[0-9a-f]{6}$/i.test(hex)) return;
+    const before = this.captureState();
+    const selection = new Set(ids.map(String));
+    for (const part of this.parts) {
+      if (!selection.has(part.id) || part.deleted) continue;
+      for (const material of materialsOf(part.object)) {
+        if (material.color) material.color.set(hex);
+      }
+    }
     this.recordChange(before);
     return this.modelInfo();
   }
