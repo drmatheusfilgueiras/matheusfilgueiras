@@ -21,7 +21,7 @@ O módulo STEP é solicitado somente quando necessário. Não há conversão por
 - Seleção diretamente por clique na malha, com contorno azul e identificação na barra de propriedades, sem caixa de seleção. Shift + clique adiciona ou remove peças da seleção, inclusive de diferentes arquivos. Clique sem Shift substitui a seleção; clique no fundo limpa a seleção.
 - A seleção múltipla usa um pivô temporário no centro geométrico para manipular posição, orientação e escala de todas as peças juntas; não é necessário alterar suas hierarquias nem seus arquivos de origem.
 - Seletor nativo de cor e paleta de cores rápidas aplicam a mesma cor a todas as peças selecionadas, sem alterar os arquivos originais. Arrastar um manipulador desativa temporariamente a órbita da câmera.
-- Alinhamento inicial pelo centro geométrico de cada arquivo, mantendo a geometria original e permitindo ajustes relativos.
+- Importação preservando as coordenadas e transformações originais de cada arquivo; modelos superior e inferior exportados em um mesmo referencial permanecem em oclusão. O comando Enquadrar ajusta somente a câmera ao conjunto visível, inclusive quando ele está distante da origem global.
 - Rotação, zoom, panorâmica, enquadramento e modos perspectiva/ortográfico.
 - Vistas isométrica, frente, trás, topo, base, esquerda e direita.
 - Grade, eixos, arestas, malha de arame e fundos claro/escuro.
@@ -102,3 +102,7 @@ No painel direito **Análise geométrica**, o usuário escolhe **Interferências
 - **Limpar análise e restaurar cores** remove os marcadores ou o material provisório de espessura e restaura os materiais e a geometria originais. Mover, editar cores, ocultar, remover peças ou desfazer operações invalida a análise, que deve ser executada novamente. Os arquivos CAD importados não são alterados pelas duas verificações.
 
 O processamento usa uma hierarquia espacial de triângulos (BVH) em memória para acelerar as interseções de raios. Isso permite inspecionar malhas odontológicas mais densas; o cálculo continua sendo uma **estimativa amostrada**, não um resultado de metrologia validado.
+
+## Coordenadas originais e modelos odontológicos em oclusão
+
+Cada camada importada preserva as posições e transformações de seu arquivo, sem translação automática ao centro da cena. Isso permite carregar, por exemplo, malhas da arcada superior e inferior que tenham sido exportadas no **mesmo referencial de coordenadas** e manter sua relação oclusal original. O encaixe correto depende da exportação: arquivos enviados por sistemas distintos ou com matrizes de referência diferentes não serão alinhados automaticamente. O recurso **Enquadrar** move a câmera para o centro dos limites combinados e não modifica nenhum objeto. Movimentos feitos manualmente com os manipuladores continuam independentes e podem ser desfeitos com Ctrl+Z.
