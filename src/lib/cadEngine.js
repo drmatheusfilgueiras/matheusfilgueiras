@@ -62,6 +62,11 @@ export class CadEngine {
     this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
     this.sectionPlanes = Array.from({ length: 4 }, () => new THREE.Plane());
     this.sectionMaterials = new Map();
+    this.undoStack = [];
+    this.redoStack = [];
+    this.historySuspended = false;
+    this.dragBefore = null;
+    this.historyLimit = 60;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -115,6 +120,7 @@ export class CadEngine {
       this.transformDragging = !!event.value;
       this.controls.enabled = !event.value;
       if (event.value) {
+        this.dragBefore = this.captureState();
         if (this.selectedIds.size > 1 && this.transformControls.object === this.groupPivot) {
           this.groupPivot.updateMatrixWorld(true);
           this.groupDrag = {
@@ -127,6 +133,8 @@ export class CadEngine {
         }
         this.scaleDragStart = this.transformControls.object?.scale.clone() || null;
       } else {
+        if (this.dragBefore) this.recordChange(this.dragBefore);
+        this.dragBefore = null;
         this.scaleDragStart = null;
         this.groupDrag = null;
         this.refreshBounds();
@@ -280,6 +288,9 @@ export class CadEngine {
     this.restoreSectionMaterials();
     this.sectionEnabled = false;
     this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
+    this.undoStack = [];
+    this.redoStack = [];
+    this.dragBefore = null;
     this.clearMeasurement();
     this.selectParts([]);
     if (this.model) {
@@ -374,16 +385,119 @@ export class CadEngine {
 
   modelInfo() {
     const bounds = new THREE.Box3();
-    for (const layer of this.layers) if (layer.visible) bounds.expandByObject(layer.group);
+    for (const layer of this.layers) if (!layer.deleted && layer.visible) bounds.expandByObject(layer.group);
     const size = bounds.isEmpty() ? new THREE.Vector3() : bounds.getSize(new THREE.Vector3());
+    const activeParts = this.parts.filter((part) => !part.deleted && !this.layers.find((layer) => layer.id === part.layerId)?.deleted);
     return {
       dimensions: size.toArray(),
-      triangles: this.parts.reduce((sum, part) => sum + part.triangles, 0),
-      parts: this.parts.map(({ id, layerId, name, triangles, object }) =>
+      triangles: activeParts.reduce((sum, part) => sum + part.triangles, 0),
+      parts: activeParts.map(({ id, layerId, name, triangles, object }) =>
         ({ id, layerId, name, triangles, visible: object.visible, color: materialsOf(object)[0]?.color?.getHexString() ? '#' + materialsOf(object)[0].color.getHexString() : null })),
-      layers: this.layers.map(({ id, name, opacity, visible, parts }) =>
-        ({ id, name, opacity, visible, partIds: parts.map((part) => part.id) })),
+      layers: this.layers.filter((layer) => !layer.deleted).map(({ id, name, opacity, visible, parts }) =>
+        ({ id, name, opacity, visible, partIds: parts.filter((part) => !part.deleted).map((part) => part.id) })),
     };
+  }
+
+  captureState() {
+    const transform = (object) => ({
+      position: object.position.toArray(),
+      quaternion: object.quaternion.toArray(),
+      scale: object.scale.toArray(),
+    });
+    return {
+      assembly: this.model ? transform(this.model) : null,
+      layers: this.layers.map((layer) => ({
+        id: layer.id, visible: layer.visible, deleted: !!layer.deleted,
+        opacity: layer.opacity, transform: transform(layer.group),
+      })),
+      parts: this.parts.map((part) => ({
+        id: part.id, deleted: !!part.deleted, visible: part.object.visible,
+        transform: transform(part.pivot),
+        colors: materialsOf(part.object).map((mat) => mat.color?.getHexString() || null),
+      })),
+    };
+  }
+
+  recordChange(before) {
+    if (this.historySuspended || !before) return;
+    if (JSON.stringify(before) === JSON.stringify(this.captureState())) return;
+    this.undoStack.push(before);
+    if (this.undoStack.length > this.historyLimit) this.undoStack.shift();
+    this.redoStack = [];
+    this.callbacks.onHistoryChange?.({ undo: this.undoStack.length, redo: 0 });
+  }
+
+  restoreState(snapshot) {
+    if (!snapshot || !this.model) return;
+    this.historySuspended = true;
+    const restoreTransform = (object, data) => {
+      if (!data) return;
+      object.position.fromArray(data.position);
+      object.quaternion.fromArray(data.quaternion);
+      object.scale.fromArray(data.scale);
+      object.updateMatrixWorld(true);
+    };
+    restoreTransform(this.model, snapshot.assembly);
+    for (const state of snapshot.layers) {
+      const layer = this.layers.find((item) => item.id === state.id);
+      if (!layer) continue;
+      layer.deleted = state.deleted;
+      layer.visible = state.visible;
+      layer.group.visible = state.visible && !state.deleted;
+      restoreTransform(layer.group, state.transform);
+      this.setLayerOpacity(layer.id, state.opacity);
+    }
+    for (const state of snapshot.parts) {
+      const part = this.parts.find((item) => item.id === state.id);
+      if (!part) continue;
+      part.deleted = state.deleted;
+      part.object.visible = state.visible && !state.deleted;
+      restoreTransform(part.pivot, state.transform);
+      materialsOf(part.object).forEach((mat, index) => {
+        if (mat.color && state.colors[index]) mat.color.set('#' + state.colors[index]);
+      });
+    }
+    this.selectParts([]);
+    this.clearMeasurement();
+    this.refreshBounds();
+    if (this.sectionEnabled) this.updateSectionPlanes();
+    this.historySuspended = false;
+    this.callbacks.onTransformChange?.(this.modelInfo());
+  }
+
+  undo() {
+    if (!this.undoStack.length || !this.model) return false;
+    const current = this.captureState();
+    const previous = this.undoStack.pop();
+    this.redoStack.push(current);
+    this.restoreState(previous);
+    this.callbacks.onHistoryChange?.({ undo: this.undoStack.length, redo: this.redoStack.length });
+    return true;
+  }
+
+  redo() {
+    if (!this.redoStack.length || !this.model) return false;
+    const current = this.captureState();
+    const next = this.redoStack.pop();
+    this.undoStack.push(current);
+    this.restoreState(next);
+    this.callbacks.onHistoryChange?.({ undo: this.undoStack.length, redo: this.redoStack.length });
+    return true;
+  }
+
+  deleteSelected() {
+    if (!this.selectedIds.size) return false;
+    const before = this.captureState();
+    for (const part of this.parts) {
+      if (!this.selectedIds.has(part.id)) continue;
+      part.deleted = true;
+      part.object.visible = false;
+    }
+    this.selectParts([]);
+    this.refreshBounds();
+    this.recordChange(before);
+    this.callbacks.onTransformChange?.(this.modelInfo());
+    return true;
   }
 
   setSectionEnabled(enabled) {
@@ -442,7 +556,7 @@ export class CadEngine {
     const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
     const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
     const bounds = new THREE.Box3();
-    for (const layer of this.layers) if (layer.visible) bounds.expandByObject(layer.group);
+    for (const layer of this.layers) if (layer.visible && !layer.deleted) bounds.expandByObject(layer.group);
     if (bounds.isEmpty()) return;
     const corners = [
       [bounds.min.x, bounds.min.y, bounds.min.z], [bounds.min.x, bounds.min.y, bounds.max.z],
@@ -540,10 +654,12 @@ export class CadEngine {
   setPartColor(id, hex) {
     const part = this.parts.find((item) => item.id === id);
     if (!part || !/^#[0-9a-f]{6}$/i.test(hex)) return;
+    const before = this.captureState();
     const next = new THREE.Color(hex);
     materialsOf(part.object).forEach((material) => {
       if (material.color) material.color.copy(next);
     });
+    this.recordChange(before);
     return this.modelInfo();
   }
 
@@ -567,6 +683,7 @@ export class CadEngine {
   setTransform(scope, id, kind, axis, value) {
     const object = scope === 'all' ? this.model : this.layers.find((layer) => layer.id === id)?.group;
     if (!object || !['position', 'rotation', 'scale'].includes(kind) || ![0, 1, 2].includes(axis) || !Number.isFinite(value)) return null;
+    const before = this.captureState();
     if (kind === 'rotation') object.rotation[['x', 'y', 'z'][axis]] = value * Math.PI / 180;
     else if (kind === 'scale') {
       if (value <= 0 || value > 10000) return null;
@@ -575,12 +692,14 @@ export class CadEngine {
     object.updateMatrixWorld(true);
     this.clearMeasurement();
     this.refreshBounds();
+    this.recordChange(before);
     return this.getTransform(scope, id);
   }
 
   setLayerOpacity(id, opacity) {
     const layer = this.layers.find((item) => item.id === id);
-    if (!layer) return;
+    if (!layer || layer.deleted) return;
+    const before = this.captureState();
     layer.opacity = Math.max(0, Math.min(100, Number(opacity)));
     layer.parts.forEach(({ object }) => materialsOf(object).forEach((material) => {
       material.transparent = layer.opacity < 100;
@@ -590,44 +709,36 @@ export class CadEngine {
       object.castShadow = layer.opacity === 100;
     }));
     this.refreshBounds();
+    this.recordChange(before);
   }
 
   setLayerVisible(id, visible) {
     const layer = this.layers.find((item) => item.id === id);
-    if (!layer) return;
+    if (!layer || layer.deleted) return;
+    const before = this.captureState();
     layer.visible = !!visible;
     layer.group.visible = !!visible;
     if (!visible) this.selectParts([...this.selectedIds].filter((partId) => !layer.parts.some((part) => part.id === partId)));
     this.refreshBounds();
+    this.recordChange(before);
   }
 
   removeLayer(id) {
     const index = this.layers.findIndex((layer) => layer.id === id);
     if (index < 0) return this.modelInfo();
     const layer = this.layers[index];
+    if (layer.deleted) return this.modelInfo();
+    const before = this.captureState();
     this.selectParts([...this.selectedIds].filter((partId) => !layer.parts.some((part) => part.id === partId)));
     this.clearMeasurement();
-    if (this.transformControls.object === layer.group) this.transformControls.detach();
-    this.model.remove(layer.group);
-    for (const part of layer.parts) {
-      for (const material of materialsOf(part.object)) {
-        if (this.sectionMaterials.has(material)) {
-          const original = this.sectionMaterials.get(material);
-          material.clippingPlanes = original.clippingPlanes;
-          material.clipIntersection = original.clipIntersection;
-          this.sectionMaterials.delete(material);
-        }
-      }
-    }
-    disposeMesh(layer.group);
-    this.layers.splice(index, 1);
-    this.parts = this.parts.filter((part) => part.layerId !== id);
-    if (!this.layers.length) this.clearModel();
-    else {
-      this.refreshBounds();
-      this.selectParts([...this.selectedIds]);
-    }
-    return this.model ? this.modelInfo() : null;
+    layer.deleted = true;
+    layer.group.visible = false;
+    this.selectParts([...this.selectedIds]);
+    this.refreshBounds();
+    this.recordChange(before);
+    const info = this.modelInfo();
+    this.callbacks.onTransformChange?.(info);
+    return info;
   }
 
   fit() {
@@ -755,8 +866,8 @@ export class CadEngine {
   selectParts(ids) {
     const requested = new Set(ids.map(String));
     this.selectedIds = new Set(this.parts
-      .filter((part) => requested.has(part.id) && part.object.visible &&
-        this.layers.find((layer) => layer.id === part.layerId)?.visible)
+      .filter((part) => requested.has(part.id) && !part.deleted && part.object.visible &&
+        this.layers.find((layer) => layer.id === part.layerId && !layer.deleted)?.visible)
       .map((part) => part.id));
     // Selection is represented by a subtle material tint, not geometry edges.
     // EdgesGeometry with depthTest:false leaked hidden/internal dental surfaces
@@ -819,10 +930,12 @@ export class CadEngine {
 
   setPartVisible(id, visible) {
     const part = this.parts.find((item) => item.id === id);
-    if (part) {
+    if (part && !part.deleted) {
+      const before = this.captureState();
       part.object.visible = !!visible;
       this.renderer.shadowMap.needsUpdate = true;
       if (!visible && this.selectedIds.has(String(id))) this.selectParts([...this.selectedIds].filter((key) => key !== String(id)));
+      this.recordChange(before);
     }
   }
 
@@ -851,7 +964,7 @@ export class CadEngine {
     );
     const caster = new THREE.Raycaster();
     caster.setFromCamera(point, this.camera);
-    const hits = caster.intersectObjects(this.parts.filter((part) => part.object.visible && this.layers.find((layer) => layer.id === part.layerId)?.visible).map((part) => part.object), false);
+    const hits = caster.intersectObjects(this.parts.filter((part) => !part.deleted && part.object.visible && this.layers.find((layer) => layer.id === part.layerId && !layer.deleted)?.visible).map((part) => part.object), false);
     if (!hits.length) {
       if (!this.measureMode && !this.transformControls.axis && !event.shiftKey) this.selectParts([]);
       return;
