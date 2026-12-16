@@ -215,7 +215,7 @@ test('CAD assembly exposes independent layers, opacity and transforms', async ()
   assert.match(jsx, /multiple/);
   assert.match(jsx, /cad-layer-opacity/);
   assert.match(jsx, /TRANSFORMAR OBJETOS/);
-  assert.match(jsx, /Todo o conjunto/);
+  assert.match(jsx, /SELEÇÃO ATUAL/);
   assert.doesNotMatch(jsx, /Visualização somente leitura/);
   assert.doesNotMatch(jsx, /> Processamento local</);
 });
