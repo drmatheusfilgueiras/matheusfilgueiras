@@ -642,6 +642,9 @@ export class CadEngine {
     if (!this.sectionBasis) this.captureSectionBasis();
     const basis = this.sectionBasis;
     if (!basis) return;
+    // No active cut: use the current view only to park the planes outside the
+    // geometry; do not lock the orientation until a slider moves above zero.
+    if (this.sectionCuts.left === 0 && this.sectionCuts.bottom === 0) this.sectionBasis = null;
     const right = new THREE.Vector3().fromArray(basis.right);
     const up = new THREE.Vector3().fromArray(basis.up);
     const leftCut = basis.minX + (basis.maxX - basis.minX) * this.sectionCuts.left / 100;
