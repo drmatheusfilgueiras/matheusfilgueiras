@@ -58,6 +58,10 @@ export class CadEngine {
     this.transformUniform = true;
     this.transformDragging = false;
     this.scaleDragStart = null;
+    this.sectionEnabled = false;
+    this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
+    this.sectionPlanes = Array.from({ length: 4 }, () => new THREE.Plane());
+    this.sectionMaterials = new Map();
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -74,6 +78,7 @@ export class CadEngine {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.localClippingEnabled = true;
     this.renderer.domElement.className = 'cad-canvas';
     this.renderer.domElement.setAttribute('aria-label', 'Área de visualização 3D');
     container.appendChild(this.renderer.domElement);
@@ -205,6 +210,7 @@ export class CadEngine {
       if (this.disposed) return;
       if (this.cameraMotion) this.advanceCameraMotion();
       else this.controls.update();
+      if (this.sectionEnabled) this.updateSectionPlanes();
       this.renderer.render(this.scene, this.camera);
     });
     this.notifyOrientation();
@@ -271,6 +277,9 @@ export class CadEngine {
   }
 
   clearModel() {
+    this.restoreSectionMaterials();
+    this.sectionEnabled = false;
+    this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
     this.clearMeasurement();
     this.selectParts([]);
     if (this.model) {
@@ -357,6 +366,7 @@ export class CadEngine {
     this.model.add(layerGroup);
     this.updateEdges();
     this.refreshBounds();
+    if (this.sectionEnabled) this.applySectionMaterials();
     this.setTransformTarget('layer', layerId);
     this.fit();
     return this.modelInfo();
@@ -374,6 +384,90 @@ export class CadEngine {
       layers: this.layers.map(({ id, name, opacity, visible, parts }) =>
         ({ id, name, opacity, visible, partIds: parts.map((part) => part.id) })),
     };
+  }
+
+  setSectionEnabled(enabled) {
+    this.sectionEnabled = !!enabled;
+    if (this.sectionEnabled) {
+      this.applySectionMaterials();
+      this.updateSectionPlanes();
+    } else {
+      this.restoreSectionMaterials();
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  setSectionCut(side, amount) {
+    if (!['top', 'bottom', 'left', 'right'].includes(side)) return;
+    this.sectionCuts[side] = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
+    if (this.sectionEnabled) this.updateSectionPlanes();
+  }
+
+  resetSectionCuts() {
+    this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
+    if (this.sectionEnabled) this.updateSectionPlanes();
+  }
+
+  applySectionMaterials() {
+    for (const part of this.parts) {
+      for (const material of materialsOf(part.object)) {
+        if (!material) continue;
+        if (!this.sectionMaterials.has(material)) {
+          this.sectionMaterials.set(material, {
+            clippingPlanes: material.clippingPlanes,
+            clipIntersection: material.clipIntersection,
+          });
+        }
+        material.clippingPlanes = this.sectionPlanes;
+        // Any one of four side planes may remove a fragment.
+        material.clipIntersection = false;
+        material.needsUpdate = true;
+      }
+    }
+  }
+
+  restoreSectionMaterials() {
+    for (const [material, original] of this.sectionMaterials) {
+      material.clippingPlanes = original.clippingPlanes;
+      material.clipIntersection = original.clipIntersection;
+      material.needsUpdate = true;
+    }
+    this.sectionMaterials.clear();
+  }
+
+  updateSectionPlanes() {
+    if (!this.sectionEnabled || !this.model) return;
+    // Screen-space sectioning follows the camera, including its orientation.
+    this.camera.updateMatrixWorld();
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+    const bounds = new THREE.Box3();
+    for (const layer of this.layers) if (layer.visible) bounds.expandByObject(layer.group);
+    if (bounds.isEmpty()) return;
+    const corners = [
+      [bounds.min.x, bounds.min.y, bounds.min.z], [bounds.min.x, bounds.min.y, bounds.max.z],
+      [bounds.min.x, bounds.max.y, bounds.min.z], [bounds.min.x, bounds.max.y, bounds.max.z],
+      [bounds.max.x, bounds.min.y, bounds.min.z], [bounds.max.x, bounds.min.y, bounds.max.z],
+      [bounds.max.x, bounds.max.y, bounds.min.z], [bounds.max.x, bounds.max.y, bounds.max.z],
+    ];
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    corners.forEach(([x, y, z]) => {
+      const point = new THREE.Vector3(x, y, z);
+      const u = point.dot(right), v = point.dot(up);
+      minX = Math.min(minX, u); maxX = Math.max(maxX, u);
+      minY = Math.min(minY, v); maxY = Math.max(maxY, v);
+    });
+    // Three.js discards the positive side of each clipping plane.
+    // Zero cuts sit just outside the bounds to avoid clipping surface triangles.
+    const epsilon = Math.max(maxX - minX, maxY - minY, 1) * 0.0001;
+    const left = minX - epsilon + (maxX - minX + 2 * epsilon) * this.sectionCuts.left / 100;
+    const rightLimit = maxX + epsilon - (maxX - minX + 2 * epsilon) * this.sectionCuts.right / 100;
+    const bottom = minY - epsilon + (maxY - minY + 2 * epsilon) * this.sectionCuts.bottom / 100;
+    const top = maxY + epsilon - (maxY - minY + 2 * epsilon) * this.sectionCuts.top / 100;
+    this.sectionPlanes[0].setFromNormalAndCoplanarPoint(right.clone().negate(), right.clone().multiplyScalar(left));
+    this.sectionPlanes[1].setFromNormalAndCoplanarPoint(right, right.clone().multiplyScalar(rightLimit));
+    this.sectionPlanes[2].setFromNormalAndCoplanarPoint(up.clone().negate(), up.clone().multiplyScalar(bottom));
+    this.sectionPlanes[3].setFromNormalAndCoplanarPoint(up, up.clone().multiplyScalar(top));
   }
 
   refreshBounds() {
@@ -515,6 +609,16 @@ export class CadEngine {
     this.clearMeasurement();
     if (this.transformControls.object === layer.group) this.transformControls.detach();
     this.model.remove(layer.group);
+    for (const part of layer.parts) {
+      for (const material of materialsOf(part.object)) {
+        if (this.sectionMaterials.has(material)) {
+          const original = this.sectionMaterials.get(material);
+          material.clippingPlanes = original.clippingPlanes;
+          material.clipIntersection = original.clipIntersection;
+          this.sectionMaterials.delete(material);
+        }
+      }
+    }
     disposeMesh(layer.group);
     this.layers.splice(index, 1);
     this.parts = this.parts.filter((part) => part.layerId !== id);
@@ -786,6 +890,7 @@ export class CadEngine {
   }
 
   snapshot() {
+    if (this.sectionEnabled) this.updateSectionPlanes();
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement.toDataURL('image/png');
   }
