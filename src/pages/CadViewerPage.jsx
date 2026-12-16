@@ -4,7 +4,7 @@ import {
   ArrowLeft, Box, Check, ChevronDown, CircleHelp, Crosshair, Download,
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
-  Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
+  Copy, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -251,6 +251,10 @@ export default function CadViewerPage() {
     if (!next) { setSelected([]); setTransformScope(null); }
     if (!next) { setFilename(''); setBytes(0); setFormat(''); setTransformMode(null); setSectionMode(false); setSectionCuts({ left: 0, bottom: 0 }); }
   };
+  const duplicatePart = (id) => {
+    const info = viewerRef.current?.duplicatePart(id);
+    if (info) setModel(info);
+  };
   const setVisibility = (id, visible) => {
     viewerRef.current?.setPartVisible(id, visible);
     setModel((old) => old ? ({
@@ -404,6 +408,9 @@ export default function CadViewerPage() {
                       <div key={part.id} className={'cad-tree-part' + (selected?.some((item) => item.id === part.id) ? ' cad-tree-selected' : '')}>
                         <button type="button" className="cad-tree-name" onClick={(event) => viewerRef.current?.selectPart(part.id, event.shiftKey)} title={'Selecionar ' + part.name}>
                           <Box size={15}/><span>{part.name}</span>
+                        </button>
+                        <button type="button" className="cad-visibility" title={'Duplicar ' + part.name} aria-label={'Duplicar ' + part.name} onClick={() => duplicatePart(part.id)}>
+                          <Copy size={15}/>
                         </button>
                         <button type="button" className="cad-visibility" title={part.visible ? 'Ocultar peça' : 'Mostrar peça'} aria-label={(part.visible ? 'Ocultar ' : 'Mostrar ') + part.name} onClick={() => setVisibility(part.id, !part.visible)}>
                           {part.visible ? <Eye size={16}/> : <EyeOff size={16}/>}
@@ -664,6 +671,8 @@ export default function CadViewerPage() {
               <li><strong>Cores:</strong> aplique uma cor personalizada ou uma cor rápida a todas as peças selecionadas.</li>
               <li><strong>Histórico:</strong> Ctrl+Z desfaz e Ctrl+Y refaz transformações, cores, opacidade, visibilidade e exclusões. Também há botões em Ferramentas.</li>
               <li><strong>Excluir:</strong> selecione uma ou mais peças e pressione Delete. A exclusão pode ser desfeita.</li>
+              <li><strong>Duplicar:</strong> clique no ícone de cópia ao lado de uma peça no explorador. A nova peça é independente e pode ser editada ou desfeita com Ctrl+Z.</li>
+              <li><strong>Transformação:</strong> durante a movimentação, veja os valores numéricos ao lado do manipulador no objeto, comparados com a posição, rotação e escala originais.</li>
               <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
               <li><strong>Recorte:</strong> ative em Propriedades e deslize as barras inferior (horizontal) e direita (vertical). É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
