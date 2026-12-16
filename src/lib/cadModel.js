@@ -95,7 +95,6 @@ export function improvePlyNormals(geometry) {
   const edgeA = new THREE.Vector3();
   const edgeB = new THREE.Vector3();
   const normal = new THREE.Vector3();
-  const triangleNormals = new Float32Array(position.count * 3);
 
   const keyFor = (i) => {
     if (keys[i] !== undefined) return keys[i];
