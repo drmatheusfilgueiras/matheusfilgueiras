@@ -349,3 +349,28 @@
   .cad-layout { transition: none; }
   .cad-nav-widget * { transition: none !important; }
 }
+
+/* Multi-model assembly inspector */
+.cad-layer { border: 1px solid #e3eaf3; background: #fff; border-radius: 11px; margin: 7px 0 12px; overflow: hidden; }
+.cad-layer .cad-tree-file { padding: 5px 7px; margin: 0; gap: 3px; }
+.cad-layer-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 11px; font-weight: 750; color: #295a8a; padding: 8px 3px; }
+.cad-layer-name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cad-layer-name svg { flex-shrink: 0; }
+.cad-layer-opacity { display: flex; gap: 8px; align-items: center; padding: 1px 11px 10px; }
+.cad-layer-opacity label { font-size: 10px; color: #71839a; }
+.cad-layer-opacity input { width: 100%; min-width: 20px; flex: 1; accent-color: #0869d2; cursor: pointer; }
+.cad-layer-opacity output { font-size: 10px; font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; color: #33658f; }
+.cad-layer .cad-tree-part { margin-left: 8px; margin-right: 7px; }
+.cad-transform-panel { margin-top: 20px; padding: 17px 0 5px; border-top: 1px solid #e6edf4; display: grid; gap: 11px; }
+.cad-transform-panel > label { font-size: 9px; font-weight: 800; color: #8495a8; letter-spacing: .1em; }
+.cad-transform-panel > select { min-width: 0; width: 100%; background: #f6f9fc; border: 1px solid #dce5ed; border-radius: 8px; padding: 10px; font-size: 12px; color: #344e69; }
+.cad-transform-group { display: grid; gap: 8px; margin-top: 7px; }
+.cad-transform-group > span { font-size: 10px; font-weight: 800; color: #4c6580; display: flex; align-items: baseline; justify-content: space-between; }
+.cad-transform-group small { font-size: 9px; font-weight: 550; color: #9aa8b8; }
+.cad-transform-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.cad-transform-fields label { display: grid; gap: 5px; font-size: 10px; font-weight: 700; color: #6c859f; }
+.cad-transform-fields input { min-width: 0; width: 100%; border: 1px solid #dfe7ef; border-radius: 7px; background: #f7f9fc; padding: 8px 4px; font-size: 11px; color: #294662; font-variant-numeric: tabular-nums; }
+.cad-transform-fields input:focus { outline: 2px solid #8bb8ee; outline-offset: 0; }
+.cad-inspector-help { margin: 0 18px 18px; padding-top: 16px; border-top: 1px solid #e4ebf2; }
+.cad-inspector-help button { color: #45739e; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
+.cad-inspector-help button:hover { color: #0869d2; }
