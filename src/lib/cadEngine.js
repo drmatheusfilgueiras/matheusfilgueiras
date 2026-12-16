@@ -31,6 +31,7 @@ export class CadEngine {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x121d2b);
     this.isDark = true;
+    this.lightDirection = null;
     this.model = null;
     this.parts = [];
     this.layers = [];
@@ -718,7 +719,11 @@ export class CadEngine {
     this.shadowFloor.position.set(center.x, center.y, bounds.min.z - extent * 0.004);
     this.shadowFloor.visible = this.layers.some((layer) => layer.visible && !layer.deleted && layer.opacity === 100);
     const lightDistance = extent * 3.5;
-    this.keyLight.position.set(center.x + extent * 1.35, center.y - extent * 1.5, center.z + lightDistance);
+    if (this.lightDirection) {
+      this.keyLight.position.copy(center).addScaledVector(this.lightDirection, lightDistance);
+    } else {
+      this.keyLight.position.set(center.x + extent * 1.35, center.y - extent * 1.5, center.z + lightDistance);
+    }
     this.keyLight.target.position.copy(center);
     const shadowCamera = this.keyLight.shadow.camera;
     const halfSpan = extent * 1.7;
@@ -1042,6 +1047,22 @@ export class CadEngine {
     this.resize();
     this.controls.update();
     this.notifyOrientation();
+  }
+
+  illuminateFromCurrentView() {
+    if (!this.model) return;
+    const bounds = this.visibleBounds();
+    if (bounds.isEmpty()) return;
+    // Freeze the light's viewing direction at the instant the button is pressed.
+    // Orbiting afterwards changes the camera only; the light stays put.
+    const center = bounds.getCenter(new THREE.Vector3());
+    const direction = this.camera.getWorldPosition(new THREE.Vector3()).sub(center);
+    if (direction.lengthSq() < 1e-10) this.camera.getWorldDirection(direction).negate();
+    this.lightDirection = direction.normalize();
+    this.refreshBounds();
+    this.keyLight.target.updateMatrixWorld(true);
+    this.keyLight.updateMatrixWorld(true);
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   setGrid(value) { this.grid.visible = !!value; }
