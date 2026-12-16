@@ -385,9 +385,19 @@ export class CadEngine {
     return this.modelInfo();
   }
 
-  modelInfo() {
+  visibleBounds() {
     const bounds = new THREE.Box3();
-    for (const layer of this.layers) if (!layer.deleted && layer.visible) bounds.expandByObject(layer.group);
+    for (const part of this.parts) {
+      const layer = this.layers.find((item) => item.id === part.layerId);
+      if (!part.deleted && part.object.visible && layer?.visible && !layer.deleted) {
+        bounds.expandByObject(part.object);
+      }
+    }
+    return bounds;
+  }
+
+  modelInfo() {
+    const bounds = this.visibleBounds();
     const size = bounds.isEmpty() ? new THREE.Vector3() : bounds.getSize(new THREE.Vector3());
     const activeParts = this.parts.filter((part) => !part.deleted && !this.layers.find((layer) => layer.id === part.layerId)?.deleted);
     return {
@@ -581,8 +591,7 @@ export class CadEngine {
     this.camera.updateMatrixWorld();
     const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
     const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
-    const bounds = new THREE.Box3();
-    for (const layer of this.layers) if (layer.visible && !layer.deleted) bounds.expandByObject(layer.group);
+    const bounds = this.visibleBounds();
     if (bounds.isEmpty()) return;
     const corners = [
       [bounds.min.x, bounds.min.y, bounds.min.z], [bounds.min.x, bounds.min.y, bounds.max.z],
@@ -612,8 +621,7 @@ export class CadEngine {
 
   refreshBounds() {
     if (!this.model) return;
-    const bounds = new THREE.Box3();
-    for (const layer of this.layers) if (layer.visible && !layer.deleted) bounds.expandByObject(layer.group);
+    const bounds = this.visibleBounds();
     if (bounds.isEmpty()) {
       this.shadowFloor.visible = false;
       return;
@@ -787,7 +795,8 @@ export class CadEngine {
     const fov = this.perspective.fov * Math.PI / 180;
     const distance = Math.max(this.radius / Math.sin(fov / 2) * 1.28, 1);
     this.baseDistance = distance;
-    const target = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
+    const bounds = this.visibleBounds();
+    const target = bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
     const direction = this.camera.position.clone().sub(this.controls.target).normalize();
     if (direction.lengthSq() === 0) direction.set(1, -1, 0.8).normalize();
     this.perspective.position.copy(direction.clone().multiplyScalar(distance));
