@@ -1,0 +1,46 @@
+# Visualizador 3D — matheusfilgueiras.com/visualizador3d
+
+Ferramenta CAD somente leitura integrada ao portfólio React/Vite.
+
+## Formatos e arquitetura
+
+- STL binário ou ASCII: Three.js e STLLoader.
+- OBJ: Three.js e OBJLoader. Grupos e malhas são carregados; materiais externos MTL e texturas externas não são buscados automaticamente.
+- STEP / STP: @sunbox/occt-import-js (OpenCascade, LGPL-2.1) transforma o B-Rep em malhas triangulares dentro de Web Worker. O módulo WebAssembly é servido do próprio domínio; os arquivos não são enviados a servidores.
+- Three.js (MIT): renderização local em WebGL.
+
+O módulo STEP é solicitado somente quando necessário. Não há conversão por PHP ou serviço remoto.
+
+## Funcionalidades
+
+- Seleção/arrastar arquivo, modelo de exemplo e limite de 80 MB.
+- Rotação, zoom, panorâmica, enquadramento e modos perspectiva/ortográfico.
+- Vistas isométrica, frente, trás, topo, base, esquerda e direita.
+- Grade, eixos, arestas, malha de arame e fundos claro/escuro.
+- Lista de componentes, seleção e ocultação de peças.
+- Dimensões do volume envolvente, contagem de peças e triângulos.
+- Distância reta entre dois pontos sobre superfícies trianguladas.
+- Captura PNG da tela.
+
+## Limitações
+
+- STEP é triangulado somente para visualização, sem edição paramétrica ou medição exata sobre B-Rep.
+- STL e OBJ não definem unidade física. As dimensões são os valores numéricos do arquivo; a unidade escolhida apenas rotula os valores.
+- A ferramenta de medição informa distância euclidiana entre pontos na malha, não metrologia certificada.
+- Importações grandes podem consumir muita memória. Arquivos acima de 80 MB são rejeitados.
+- O navegador precisa de suporte a WebGL, Web Workers e WebAssembly.
+- Os modelos não são persistidos no servidor nem transmitidos à hospedagem.
+
+## Deploy e testes
+
+O build executa npm ci e npm run build. Os testes do visualizador usam node --test tests/cad-viewer.test.mjs.
+
+O pré-render produz dist/visualizador3d.html, disponibilizado pela regra Apache em .htaccess. O CSP permite WebAssembly com wasm-unsafe-eval e worker-src self, sem scripts remotos. A extensão .wasm recebe MIME application/wasm.
+
+## Licenças
+
+- Three.js — MIT: https://github.com/mrdoob/three.js
+- @sunbox/occt-import-js — LGPL-2.1: https://github.com/SunboX/occt-import-js
+- OpenCascade — https://dev.opencascade.org/
+
+Os avisos de licença das dependências distribuídas devem ser preservados.

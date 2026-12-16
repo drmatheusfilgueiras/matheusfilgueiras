@@ -9,7 +9,8 @@ const pages = [
   ['/privacidade', 'privacidade.html', 'privacidade.md'],
   ['/termos', 'termos.html', 'termos.md'],
   ['/unidos_pela_bravura', 'unidos_pela_bravura.html', 'unidos_pela_bravura.md'],
-  ['/pre_validation_book', 'pre_validation_book.html', 'pre_validation_book.md']
+  ['/pre_validation_book', 'pre_validation_book.html', 'pre_validation_book.md'],
+  ['/visualizador3d', 'visualizador3d.html', 'visualizador3d.md']
 ];
 
 const baseTemplate = await readFile('dist/index.html', 'utf8');
