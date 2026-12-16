@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { cubeCssMatrix, presetCameraOrientation, stepCameraOrientation } from './cadOrientation.js';
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
@@ -47,6 +48,11 @@ export class CadEngine {
     this.baseDistance = 210;
     this.disposed = false;
     this.cameraMotion = null;
+    this.transformMode = null;
+    this.transformScope = 'all';
+    this.transformUniform = true;
+    this.transformDragging = false;
+    this.scaleDragStart = null;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -87,6 +93,39 @@ export class CadEngine {
     this.onControlsChange = () => this.notifyOrientation();
     this.controls.addEventListener('start', this.onControlStart);
     this.controls.addEventListener('change', this.onControlsChange);
+
+    // CAD manipulators are scene overlays: no input fields are needed.
+    // The translate gizmo includes a camera-facing free-move handle (XYZ).
+    this.transformControls = new TransformControls(this.camera, this.renderer.domElement);
+    this.transformHelper = this.transformControls.getHelper();
+    this.transformHelper.visible = false;
+    this.scene.add(this.transformHelper);
+    this.transformControls.setSize(0.85);
+    this.transformControls.addEventListener('dragging-changed', (event) => {
+      this.transformDragging = !!event.value;
+      this.controls.enabled = !event.value;
+      if (event.value) {
+        this.scaleDragStart = this.transformControls.object?.scale.clone() || null;
+      } else {
+        this.scaleDragStart = null;
+        this.refreshBounds();
+        this.callbacks.onTransformChange?.(this.modelInfo());
+      }
+    });
+    this.transformControls.addEventListener('objectChange', () => {
+      const object = this.transformControls.object;
+      if (!object) return;
+      if (this.transformMode === 'scale' && this.transformUniform && this.scaleDragStart) {
+        const axis = this.transformControls.axis || 'XYZ';
+        const initial = this.scaleDragStart;
+        const dimension = ['X', 'Y', 'Z'].find((key) => axis.includes(key))?.toLowerCase() || 'x';
+        const ratio = Math.max(0.001, object.scale[dimension] / initial[dimension]);
+        object.scale.copy(initial).multiplyScalar(ratio);
+      }
+      // The geometry remains untouched; only the layer or assembly Group moves.
+      this.clearMeasurement();
+      this.callbacks.onTransformChange?.(this.modelInfo());
+    });
 
     // Less uniform ambient light makes cavities, curvature and edges easier to read.
     this.scene.add(new THREE.HemisphereLight(0xd8eaff, 0x25344c, 1.45));
@@ -225,6 +264,8 @@ export class CadEngine {
     this.parts = [];
     this.nextPartId = 1;
     this.nextLayerId = 1;
+    this.transformControls.detach();
+    this.transformHelper.visible = false;
     this.shadowFloor.visible = false;
     this.renderer.shadowMap.needsUpdate = true;
   }
@@ -284,6 +325,7 @@ export class CadEngine {
     this.model.add(layerGroup);
     this.updateEdges();
     this.refreshBounds();
+    this.setTransformTarget('layer', layerId);
     this.fit();
     return this.modelInfo();
   }
@@ -334,6 +376,33 @@ export class CadEngine {
     shadowCamera.updateProjectionMatrix();
     this.keyLight.shadow.normalBias = extent * 0.00045;
     this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  setTransformTarget(scope, id) {
+    this.transformScope = scope === 'all' ? 'all' : String(id);
+    const object = this.transformScope === 'all'
+      ? this.model
+      : this.layers.find((layer) => layer.id === this.transformScope)?.group;
+    this.transformControls.detach();
+    if (object && this.transformMode) {
+      this.transformControls.attach(object);
+      this.transformHelper.visible = true;
+      this.transformControls.setSpace(this.transformMode === 'translate' ? 'world' : 'local');
+    } else {
+      this.transformHelper.visible = false;
+    }
+  }
+
+  setTransformMode(mode) {
+    this.transformMode = ['translate', 'rotate', 'scale'].includes(mode) ? mode : null;
+    this.transformControls.setMode(this.transformMode || 'translate');
+    this.setTransformTarget(this.transformScope === 'all' ? 'all' : 'layer', this.transformScope);
+    // Free move is always available in the center; constrained arrows follow XYZ.
+    this.renderer.domElement.style.cursor = this.measureMode ? 'crosshair' : 'grab';
+  }
+
+  setUniformScale(locked) {
+    this.transformUniform = !!locked;
   }
 
   getTransform(scope, id) {
@@ -389,12 +458,16 @@ export class CadEngine {
     const layer = this.layers[index];
     if (this.selected && layer.parts.some((part) => part.object === this.selected)) this.selectPart(null);
     this.clearMeasurement();
+    if (this.transformControls.object === layer.group) this.transformControls.detach();
     this.model.remove(layer.group);
     disposeMesh(layer.group);
     this.layers.splice(index, 1);
     this.parts = this.parts.filter((part) => part.layerId !== id);
     if (!this.layers.length) this.clearModel();
-    else this.refreshBounds();
+    else {
+      this.refreshBounds();
+      this.setTransformTarget('all', 'all');
+    }
     return this.model ? this.modelInfo() : null;
   }
 
@@ -448,6 +521,7 @@ export class CadEngine {
       this.orthographic.zoom = 1;
     }
     this.controls.object = this.camera;
+    this.transformControls.camera = this.camera;
     this.resize();
     this.controls.update();
     this.notifyOrientation();
@@ -531,6 +605,7 @@ export class CadEngine {
 
   setMeasure(enabled) {
     this.measureMode = !!enabled;
+    if (enabled) this.setTransformMode(null);
     this.renderer.domElement.style.cursor = this.measureMode ? 'crosshair' : 'grab';
     if (!enabled) this.clearMeasurement();
   }
@@ -555,11 +630,12 @@ export class CadEngine {
     caster.setFromCamera(point, this.camera);
     const hits = caster.intersectObjects(this.parts.filter((part) => part.object.visible && this.layers.find((layer) => layer.id === part.layerId)?.visible).map((part) => part.object), false);
     if (!hits.length) {
-      if (!this.measureMode) this.selectPart(null);
+      if (!this.measureMode && !this.transformControls.axis) this.selectPart(null);
       return;
     }
     const hit = hits[0];
     if (!this.measureMode) {
+      if (this.transformControls.axis) return;
       this.selectPart(hit.object.userData.cadPartId);
       return;
     }
@@ -604,6 +680,9 @@ export class CadEngine {
     this.controls.removeEventListener('change', this.onControlsChange);
     this.controls.removeEventListener('start', this.onControlStart);
     this.controls.dispose();
+    this.transformControls.detach();
+    this.transformControls.dispose();
+    this.scene.remove(this.transformHelper);
     this.clearModel();
     disposeMesh(this.grid);
     disposeMesh(this.axes);
