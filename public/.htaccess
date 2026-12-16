@@ -3,6 +3,7 @@ ErrorDocument 404 /404.html
 <IfModule mod_mime.c>
   AddType text/markdown .md
   AddType application/json .json
+  AddType application/wasm .wasm
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -10,7 +11,7 @@ ErrorDocument 404 /404.html
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-  Header set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.hostinger.com; connect-src 'self'; upgrade-insecure-requests"
+  Header set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://images.hostinger.com; connect-src 'self'; upgrade-insecure-requests"
   <Files "index.html">
     Header always set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </index.md>; rel=\"alternate\"; type=\"text/markdown\""
   </Files>
@@ -38,6 +39,7 @@ ErrorDocument 404 /404.html
   RewriteRule ^(sobre|contato|privacidade|termos|unidos_pela_bravura|pre_validation_book)/?$ $1.html [L]
 
   # Application-only tools retain the SPA entry point.
+  RewriteRule ^visualizador3d/?$ visualizador3d.html [L]
   RewriteRule ^(ppr|log|chat_control|teste-apple)/?$ index.html [L]
 
   # Existing assets and API endpoints must retain their normal status and MIME.
