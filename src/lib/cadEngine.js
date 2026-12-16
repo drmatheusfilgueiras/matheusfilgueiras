@@ -45,6 +45,12 @@ export class CadEngine {
     this.markers = [];
     this.measurePoints = [];
     this.measureMode = false;
+    this.measureType = 'distance';
+    this.measurements = [];
+    this.nextMeasurementId = 1;
+    this.explodeAmount = 0;
+    this.explodeOrigins = new Map();
+    this.explodeCenter = new THREE.Vector3();
     this.wireframe = false;
     this.edgesVisible = false;
     this.radius = 40;
@@ -323,6 +329,9 @@ export class CadEngine {
     this.originalPartTransforms.clear();
     this.readoutActive = false;
     this.transformReadout.hidden = true;
+    this.explodeAmount = 0;
+    this.explodeOrigins.clear();
+    this.clearAllMeasurements();
     this.clearMeasurement();
     this.selectParts([]);
     if (this.model) {
@@ -451,6 +460,7 @@ export class CadEngine {
     });
     return {
       assembly: this.model ? transform(this.model) : null,
+      exploded: this.explodeAmount,
       section: { enabled: this.sectionEnabled, cuts: { ...this.sectionCuts }, basis: this.sectionBasis ? { ...this.sectionBasis, right: [...this.sectionBasis.right], up: [...this.sectionBasis.up] } : null },
       layers: this.layers.map((layer) => ({
         id: layer.id, visible: layer.visible, deleted: !!layer.deleted,
@@ -494,6 +504,7 @@ export class CadEngine {
       object.updateMatrixWorld(true);
     };
     restoreTransform(this.model, snapshot.assembly);
+    if (typeof snapshot.exploded === 'number') this.setExplode(snapshot.exploded);
     if (snapshot.section) {
       this.sectionCuts = { ...snapshot.section.cuts };
       this.sectionBasis = snapshot.section.basis ? { ...snapshot.section.basis, right: [...snapshot.section.basis.right], up: [...snapshot.section.basis.up] } : null;
@@ -1167,6 +1178,72 @@ export class CadEngine {
     }
   }
 
+  setExplode(amount) {
+    const next = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
+    const before = this.captureState();
+    if (next > 0 && this.explodeAmount === 0) {
+      const bounds = this.visibleBounds();
+      this.explodeCenter.copy(bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3()));
+      this.explodeOrigins.clear();
+      for (const part of this.parts) {
+        if (part.deleted) continue;
+        part.pivot.updateWorldMatrix(true, false);
+        const center = new THREE.Box3().setFromObject(part.object).getCenter(new THREE.Vector3());
+        const direction = center.sub(this.explodeCenter);
+        if (direction.lengthSq() < 1e-10) direction.set(Math.cos(Number(part.id) * 2.4), Math.sin(Number(part.id) * 2.4), .3);
+        direction.normalize();
+        // Store local-space origins so restoring 0 always gives the exact initial assembly.
+        const worldStart = part.pivot.getWorldPosition(new THREE.Vector3());
+        const parent = part.pivot.parent;
+        parent.updateWorldMatrix(true, false);
+        const worldOffset = Math.max(bounds.getSize(new THREE.Vector3()).length() * .9, 1);
+        const localDirection = direction.clone().transformDirection(parent.matrixWorld.clone().invert());
+        const localOffset = localDirection.multiplyScalar(worldOffset);
+        this.explodeOrigins.set(part.id, { position: part.pivot.position.clone(), offset: localOffset });
+      }
+    }
+    for (const part of this.parts) {
+      const origin = this.explodeOrigins.get(part.id);
+      if (!origin) continue;
+      part.pivot.position.copy(origin.position).addScaledVector(origin.offset, next / 100);
+      part.pivot.updateMatrixWorld(true);
+    }
+    this.explodeAmount = next;
+    if (next === 0) this.explodeOrigins.clear();
+    this.refreshBounds();
+    this.renderer.shadowMap.needsUpdate = true;
+    this.recordChange(before);
+    this.callbacks.onTransformChange?.(this.modelInfo());
+  }
+
+  setMeasureType(type) {
+    if (!['distance', 'angle', 'diameter', 'radius', 'thickness'].includes(type)) return;
+    this.measureType = type;
+    this.clearMeasurement();
+  }
+
+  clearAllMeasurements() {
+    for (const measurement of this.measurements) {
+      for (const item of measurement.objects) {
+        this.overlay.remove(item);
+        disposeMesh(item);
+      }
+    }
+    this.measurements = [];
+    this.callbacks.onMeasurementsChange?.([]);
+  }
+
+  removeMeasurement(id) {
+    const i = this.measurements.findIndex((item) => item.id === id);
+    if (i < 0) return;
+    for (const item of this.measurements[i].objects) {
+      this.overlay.remove(item);
+      disposeMesh(item);
+    }
+    this.measurements.splice(i, 1);
+    this.callbacks.onMeasurementsChange?.(this.measurements.map(({ id, type, value }) => ({ id, type, value })));
+  }
+
   setMeasure(enabled) {
     this.measureMode = !!enabled;
     if (enabled) this.setTransformMode(null);
@@ -1204,9 +1281,11 @@ export class CadEngine {
       return;
     }
 
-    if (this.measurePoints.length === 2) this.clearMeasurement();
+
+    const type = this.measureType;
+    const needed = type === 'angle' ? 3 : type === 'thickness' ? 1 : 2;
+    if (this.measurePoints.length >= needed) this.clearMeasurement();
     const position = hit.point.clone();
-    this.measurePoints.push(position);
     const marker = new THREE.Mesh(
       new THREE.SphereGeometry(Math.max(this.radius * 0.012, 0.05), 12, 12),
       new THREE.MeshBasicMaterial({ color: 0xffbf69, depthTest: false }),
@@ -1215,19 +1294,62 @@ export class CadEngine {
     marker.renderOrder = 3;
     this.overlay.add(marker);
     this.markers.push(marker);
-    if (this.measurePoints.length === 2) {
-      const geometry = new THREE.BufferGeometry().setFromPoints(this.measurePoints);
-      const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({
-        color: 0xffbf69, depthTest: false,
-      }));
-      line.renderOrder = 3;
-      this.overlay.add(line);
-      this.markers.push(line);
-      this.callbacks.onMeasure?.({
-        distance: this.measurePoints[0].distanceTo(this.measurePoints[1]),
-        points: this.measurePoints.map((p) => [p.x, p.y, p.z]),
-      });
-    } else this.callbacks.onMeasure?.({ points: [[position.x, position.y, position.z]], distance: null });
+    this.measurePoints.push(position);
+
+    if (this.measurePoints.length < needed) {
+      this.callbacks.onMeasure?.({ type, points: this.measurePoints.map((p) => p.toArray()), distance: null });
+      return;
+    }
+    let value;
+    if (type === 'angle') {
+      const v1 = this.measurePoints[0].clone().sub(this.measurePoints[1]);
+      const v2 = this.measurePoints[2].clone().sub(this.measurePoints[1]);
+      value = THREE.MathUtils.radToDeg(v1.angleTo(v2));
+    } else if (type === 'thickness') {
+      // First-hit thickness of a closed mesh along the reverse surface normal.
+      // This is a directional sample, NOT a global minimum-thickness analysis.
+      if (!hit.face) {
+        this.clearMeasurement();
+        this.callbacks.onMeasure?.({ type, error: 'Esta superfície não possui uma normal válida.' });
+        return;
+      }
+      const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+      const normal = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+      const epsilon = Math.max(this.radius * 0.00001, 0.000001);
+      const innerRay = new THREE.Raycaster(position.clone().addScaledVector(normal, -epsilon * 4), normal.clone().negate(), epsilon * 2);
+      const intersections = innerRay.intersectObject(hit.object, false);
+      if (!intersections.length) {
+        this.clearMeasurement();
+        this.callbacks.onMeasure?.({ type, error: 'Espessura indisponível neste ponto. Experimente uma superfície fechada.' });
+        return;
+      }
+      const exit = intersections[0].point;
+      this.measurePoints.push(exit);
+      value = position.distanceTo(exit);
+    } else {
+      value = this.measurePoints[0].distanceTo(this.measurePoints[1]);
+      if (type === 'radius') value /= 2;
+    }
+    if (!Number.isFinite(value)) {
+      this.clearMeasurement();
+      return;
+    }
+    const objects = [...this.markers];
+    const vertices = type === 'angle'
+      ? [this.measurePoints[0], this.measurePoints[1], this.measurePoints[2]]
+      : [this.measurePoints[0], this.measurePoints[1]];
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(vertices),
+      new THREE.LineBasicMaterial({ color: 0xffbf69, depthTest: false }),
+    );
+    line.renderOrder = 3;
+    this.overlay.add(line);
+    objects.push(line);
+    this.measurements.push({ id: this.nextMeasurementId++, type, value, objects });
+    this.markers = [];
+    this.measurePoints = [];
+    this.callbacks.onMeasurementsChange?.(this.measurements.map(({ id, type, value: number }) => ({ id, type, value: number })));
+    this.callbacks.onMeasure?.({ type, value, distance: type === 'angle' ? null : value, points: vertices.map((p) => p.toArray()) });
   }
 
   snapshot() {
