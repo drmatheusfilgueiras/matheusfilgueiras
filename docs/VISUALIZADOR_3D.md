@@ -6,6 +6,7 @@ Ferramenta de visualização e montagem de modelos CAD integrada ao portfólio R
 
 - STL binário ou ASCII: Three.js e STLLoader.
 - OBJ: Three.js e OBJLoader. Grupos e malhas são carregados; materiais externos MTL e texturas externas não são buscados automaticamente.
+- PLY ASCII e binário (little-endian ou big-endian): Three.js e PLYLoader. Malhas com faces são trianguladas para inspeção. Cores por vértice são preservadas quando presentes, inclusive em escaneamentos odontológicos.
 - STEP / STP: @sunbox/occt-import-js (OpenCascade, LGPL-2.1) transforma o B-Rep em malhas triangulares dentro de Web Worker. O módulo WebAssembly é servido do próprio domínio; os arquivos não são enviados a servidores.
 - Three.js (MIT): renderização local em WebGL.
 
@@ -33,8 +34,9 @@ O módulo STEP é solicitado somente quando necessário. Não há conversão por
 ## Limitações
 
 - STEP é triangulado somente para visualização, sem edição paramétrica ou medição exata sobre B-Rep. As transformações não são exportadas para um arquivo CAD.
-- STL e OBJ não definem unidade física. As dimensões são os valores numéricos do arquivo; a unidade escolhida apenas rotula os valores.
+- STL, OBJ e PLY não definem unidade física. As dimensões são os valores numéricos do arquivo; a unidade escolhida apenas rotula os valores.
 - A ferramenta de medição informa distância euclidiana entre pontos na malha, não metrologia certificada.
+- PLY contendo somente nuvem de pontos (sem faces) não é suportado nesta versão: a ferramenta exige malhas triangulares para transformações, cortes e análises.
 - Importações grandes podem consumir muita memória. Arquivos acima de 80 MB são rejeitados.
 - O navegador precisa de suporte a WebGL, Web Workers e WebAssembly.
 - Os modelos não são persistidos no servidor nem transmitidos à hospedagem.
