@@ -724,6 +724,8 @@ export default function CadViewerPage() {
             </div>
           )}
 
+          {hasModel && (
+            <>
           <div className="cad-panel-heading cad-analysis-heading"><Crosshair size={17}/><span>ANÁLISE GEOMÉTRICA</span></div>
           <div className="cad-analysis-panel">
             <div className="cad-segmented" role="group" aria-label="Tipo de análise geométrica">
@@ -795,6 +797,9 @@ export default function CadViewerPage() {
               disabled={analysisBusy || (!analysisResult && !analysisError)}
               onClick={clearAnalysis}>Limpar análise e restaurar cores</button>
           </div>
+
+            </>
+          )}
 
           <div className="cad-panel-heading cad-settings-heading"><Monitor size={17}/><span>EXIBIÇÃO</span></div>
           <div className="cad-control-block">
