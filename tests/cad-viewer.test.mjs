@@ -591,3 +591,22 @@ test('camera framing of distant coordinates changes the camera, not the geometry
   assert.ok(Math.abs(camera.position.distanceTo(target) - distance) < 1e-8);
   assert.deepEqual(target.toArray(), [1200, -750, 300]);
 });
+
+test('right inspector uses one contextual panel beneath uniform tool buttons', async () => {
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  assert.match(jsx, /activeInspectorTool, setActiveInspectorTool/);
+  assert.match(jsx, /const openInspectorTool = \(tool\) =>/);
+  assert.match(jsx, /const next = activeInspectorTool === tool \? null : tool/);
+  assert.match(jsx, /aria-controls="cad-active-tool-panel"/);
+  assert.match(jsx, /id="cad-active-tool-panel"/);
+  assert.match(jsx, /className="cad-active-tool-heading"/);
+  for (const tool of ['info','measure','expanded','section','translate','rotate','scale','color','collision','thickness','display']) {
+    assert.match(jsx, new RegExp("activeInspectorTool === '" + tool + "'|'" + tool + "',"));
+  }
+  assert.match(css, /\.cad-inspector-tool-grid \{ grid-template-columns: repeat\(3/);
+  assert.match(css, /\.cad-active-tool-panel/);
+  assert.match(css, /\.cad-active-tool-heading/);
+  assert.doesNotMatch(jsx, /<div className="cad-transform-actions"/);
+  assert.doesNotMatch(jsx, /className="cad-settings-heading"/);
+});
