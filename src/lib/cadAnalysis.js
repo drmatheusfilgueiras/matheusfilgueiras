@@ -215,7 +215,7 @@ function surfaceSamples(mesh, limit) {
     triangleVertex(mesh, i, 0, a); triangleVertex(mesh, i, 1, b); triangleVertex(mesh, i, 2, c);
     const point = a.clone().add(b).add(c).multiplyScalar(1 / 3);
     const normal = edge1.subVectors(b, a).cross(edge2.subVectors(c, a)).normalize();
-    if (normal.lengthSq() > 1e-8) out.push({ point, normal });
+    if (normal.lengthSq() > 1e-8) out.push({ point, normal: normal.clone() });
   }
   return out;
 }
