@@ -360,3 +360,16 @@ test('Shift toggles precise gizmo snapping while dragging', async () => {
   assert.match(engine, /window\.removeEventListener\('keyup', this\.onModifierUp\)/);
   assert.match(jsx, /10 em 10 graus/);
 });
+
+test('section orientation freezes after first nonzero cut and unlocks when both sliders return to zero', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  assert.match(engine, /captureSectionBasis\(\)/);
+  assert.match(engine, /next > 0 && !this\.sectionBasis/);
+  assert.match(engine, /this\.sectionCuts\.left === 0 && this\.sectionCuts\.bottom === 0/);
+  assert.match(engine, /this\.sectionBasis = null/);
+  assert.match(engine, /right: right\.toArray\(\), up: up\.toArray\(\)/);
+  assert.match(engine, /new THREE\.Vector3\(\)\.fromArray\(basis\.right\)/);
+  assert.match(engine, /new THREE\.Vector3\(\)\.fromArray\(basis\.up\)/);
+  assert.match(engine, /basis: this\.sectionBasis \?/);
+  assert.match(engine, /snapshot\.section\.basis/);
+});
