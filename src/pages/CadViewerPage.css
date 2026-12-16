@@ -516,3 +516,26 @@
 .cad-analysis-error { color: #a73b3b; background: #fff2f2; padding: 10px; border: 1px solid #f1c2c2; border-radius: 8px; font-size: 11px; line-height: 1.5; }
 .cad-thickness-gradient { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #2563eb, #22d3ee, #facc15, #ef4444); }
 .cad-thickness-range { display: flex; justify-content: space-between; gap: 8px; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+/* Unified inspector: compact action buttons above a single contextual workspace. */
+.cad-inspector-tools { padding-bottom: 15px; }
+.cad-inspector-tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.cad-inspector-tool-grid button { min-height: 58px; padding: 8px 4px; }
+.cad-inspector-tool-grid button span { font-size: 10px; line-height: 1.25; overflow-wrap: anywhere; }
+.cad-active-tool-panel { min-width: 0; border-bottom: 1px solid #e5ebf2; }
+.cad-active-tool-panel:empty { display: none; }
+.cad-active-tool-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 17px 11px; border-bottom: 1px solid #e9eef5; background: #f9fbfe; }
+.cad-active-tool-heading strong { color: #294663; font-size: 12px; font-weight: 800; }
+.cad-active-tool-heading button { display: grid; place-items: center; flex-shrink: 0; width: 27px; height: 27px; border-radius: 7px; color: #7f95a8; }
+.cad-active-tool-heading button:hover { background: #eaf3fd; color: #146cb9; }
+.cad-active-tool-panel .cad-properties { padding: 15px 17px 17px; }
+.cad-active-tool-panel .cad-transform-panel { margin: 0; padding: 0; border: 0; }
+.cad-active-tool-panel .cad-color-editor { margin: 0; padding: 0; border: 0; }
+.cad-active-tool-panel .cad-measure-result { margin: 0; }
+.cad-active-tool-panel .cad-expanded-view { margin: 0; border: 0; padding: 0; }
+.cad-active-tool-panel .cad-section-properties { margin: 0; border: 0; padding: 0; }
+.cad-active-tool-panel .cad-analysis-panel { border: 0; padding-top: 15px; }
+.cad-active-tool-panel .cad-control-block { padding: 16px 17px 20px; }
+.cad-active-tool-panel .cad-unit-note { margin-top: 3px; }
+@media (max-width: 1350px) { .cad-inspector-tool-grid { gap: 6px; } }
