@@ -321,3 +321,26 @@ test('four directional section planes clip dental models without changing geomet
   assert.match(jsx, /Restaurar recorte/);
   assert.match(css, /\.cad-section-overlay/);
 });
+
+test('CAD history covers transforms, multiple colors, opacity, deletion and clipping', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  for (const functionName of ['captureState', 'recordChange', 'restoreState', 'undo', 'redo', 'deleteSelected', 'setPartsColor', 'beginHistoryGesture', 'endHistoryGesture']) {
+    assert.match(engine, new RegExp(functionName + '\\('));
+  }
+  assert.match(engine, /this\.dragBefore = this\.captureState\(\)/);
+  assert.match(engine, /this\.recordChange\(this\.dragBefore\)/);
+  assert.match(engine, /part\.deleted = true/);
+  assert.match(engine, /part\.deleted = state\.deleted/);
+  assert.match(engine, /layer\.deleted = state\.deleted/);
+  assert.match(engine, /this\.redoStack = \[\]/);
+  assert.match(engine, /section: \{ enabled: this\.sectionEnabled/);
+  assert.match(jsx, /event\.ctrlKey \|\| event\.metaKey/);
+  assert.match(jsx, /key === 'z'/);
+  assert.match(jsx, /key === 'y'/);
+  assert.match(jsx, /key === 'delete' \|\| key === 'backspace'/);
+  assert.match(jsx, /engine\?\.deleteSelected\(\)/);
+  assert.match(jsx, /aria-label="Desfazer alteração"/);
+  assert.match(jsx, /aria-label="Refazer alteração"/);
+  assert.match(jsx, /onHistoryChange/);
+});
