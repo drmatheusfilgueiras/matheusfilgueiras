@@ -281,3 +281,12 @@ test('selection highlights dental surfaces without drawing hidden mesh edges', a
   assert.doesNotMatch(engine, /selectionOutlines/);
   assert.doesNotMatch(engine, /depthTest: false/);
 });
+
+test('properties omit assembly summary while preserving dimensions and edit tools', async () => {
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  assert.doesNotMatch(jsx, /CONJUNTO DE MODELOS/);
+  assert.doesNotMatch(jsx, /cad-properties-grid/);
+  assert.match(jsx, /DIMENSÕES DO CONJUNTO/);
+  assert.match(jsx, /COR DO OBJETO/);
+  assert.match(jsx, /TRANSFORMAR OBJETOS/);
+});
