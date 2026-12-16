@@ -382,9 +382,10 @@ export class CadEngine {
     const layerId = String(this.nextLayerId++);
     const layerGroup = new THREE.Group();
     layerGroup.name = name;
-    // Each import retains its source geometry. Its own center is aligned with the
-    // common workspace origin, enabling meaningful overlay and independent motion.
-    model.position.sub(bounds.getCenter(new THREE.Vector3()));
+    // Preserve the source coordinate system and object transforms. In particular,
+    // maxillary and mandibular scans exported in the same patient coordinate
+    // system must remain in occlusion when imported as separate files.
+    // Camera fitting is responsible for framing the assembly, not re-centering it.
     layerGroup.add(model);
     if (!this.model) {
       this.model = new THREE.Group();
@@ -1021,8 +1022,8 @@ export class CadEngine {
     const target = bounds.isEmpty() ? new THREE.Vector3() : bounds.getCenter(new THREE.Vector3());
     const direction = this.camera.position.clone().sub(this.controls.target).normalize();
     if (direction.lengthSq() === 0) direction.set(1, -1, 0.8).normalize();
-    this.perspective.position.copy(direction.clone().multiplyScalar(distance));
-    this.orthographic.position.copy(direction.clone().multiplyScalar(distance));
+    this.perspective.position.copy(target).addScaledVector(direction, distance);
+    this.orthographic.position.copy(target).addScaledVector(direction, distance);
     this.orthoSize = distance * 2 * Math.tan(fov / 2);
     this.orthographic.zoom = 1;
     for (const cam of [this.perspective, this.orthographic]) {
