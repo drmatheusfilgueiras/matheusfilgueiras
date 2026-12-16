@@ -301,7 +301,7 @@ test('selected dental meshes never display hidden internal edges or wireframe he
   assert.doesNotMatch(engine, /new THREE\.LineBasicMaterial\(\{[^}]*depthTest: false/);
 });
 
-test('four directional section planes clip dental models without changing geometry', async () => {
+test('two camera-aligned section planes clip models from bottom and left', async () => {
   const engine = await read('src/lib/cadEngine.js');
   const jsx = await read('src/pages/CadViewerPage.jsx');
   const css = await read('src/pages/CadViewerPage.css');
@@ -313,10 +313,14 @@ test('four directional section planes clip dental models without changing geomet
   assert.match(engine, /this\.camera\.matrixWorld/);
   assert.match(engine, /this\.restoreSectionMaterials\(\)/);
   assert.match(engine, /material\.clippingPlanes = this\.sectionPlanes/);
-  for (const side of ['top', 'bottom', 'left', 'right']) {
-    assert.match(jsx, new RegExp('cad-section-' + side));
-    assert.match(jsx, new RegExp("changeSectionCut\\('" + side + "'"));
+  for (const side of ['bottom', 'left']) {
+    assert.match(jsx, new RegExp('cad-section-' + (side === 'bottom' ? 'right' : 'bottom')));
+    assert.match(jsx, new RegExp("changeSectionCut\\\\('" + side + "'"));
   }
+  assert.doesNotMatch(jsx, /cad-section-top|cad-section-left/);
+  assert.match(engine, /Array\.from\(\{ length: 2 \}/);
+  assert.match(engine, /setFromNormalAndCoplanarPoint\(right, right\.clone\(\)\.multiplyScalar\(leftCut\)\)/);
+  assert.match(engine, /setFromNormalAndCoplanarPoint\(up, up\.clone\(\)\.multiplyScalar\(bottomCut\)\)/);
   assert.match(jsx, /Recorte/);
   assert.match(jsx, /Restaurar recorte/);
   assert.match(css, /\.cad-section-overlay/);
@@ -343,4 +347,16 @@ test('CAD history covers transforms, multiple colors, opacity, deletion and clip
   assert.match(jsx, /aria-label="Desfazer alteração"/);
   assert.match(jsx, /aria-label="Refazer alteração"/);
   assert.match(jsx, /onHistoryChange/);
+});
+
+test('Shift toggles precise gizmo snapping while dragging', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  assert.match(engine, /setPrecisionSnap\(enabled\)/);
+  assert.match(engine, /event\.key === 'Shift'/);
+  assert.match(engine, /setTranslationSnap\(this\.snapActive \? 0\.1 : null\)/);
+  assert.match(engine, /setRotationSnap\(this\.snapActive \? THREE\.MathUtils\.degToRad\(10\) : null\)/);
+  assert.match(engine, /setScaleSnap\(this\.snapActive \? 0\.1 : null\)/);
+  assert.match(engine, /window\.removeEventListener\('keyup', this\.onModifierUp\)/);
+  assert.match(jsx, /10 em 10 graus/);
 });
