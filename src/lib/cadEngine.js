@@ -580,7 +580,7 @@ export class CadEngine {
           });
         }
         material.clippingPlanes = this.sectionPlanes;
-        // Any one of four side planes may remove a fragment.
+        // Either of the two independent section planes may remove a fragment.
         material.clipIntersection = false;
         material.needsUpdate = true;
       }
