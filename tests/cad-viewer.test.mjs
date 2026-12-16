@@ -102,6 +102,23 @@ test('integrated demo includes distinct CAD components', () => {
   assert.ok(countTriangles(createExampleModel()) > 100);
 });
 
+test('CAD visualization keeps soft shadows scale-aware and off the imported geometry', async () => {
+  const source = await read('src/lib/cadEngine.js');
+  assert.match(source, /this\.renderer\.shadowMap\.enabled = true/);
+  assert.match(source, /this\.renderer\.shadowMap\.type = THREE\.PCFShadowMap/);
+  assert.match(source, /this\.renderer\.shadowMap\.autoUpdate = false/);
+  assert.match(source, /this\.keyLight\.castShadow = true/);
+  assert.match(source, /this\.shadowFloor = new THREE\.Mesh\(/);
+  assert.match(source, /new THREE\.ShadowMaterial\(/);
+  assert.match(source, /this\.shadowFloor\.receiveShadow = true/);
+  assert.match(source, /object\.castShadow = true/);
+  assert.match(source, /object\.receiveShadow = true/);
+  assert.match(source, /const halfSpan = extent \* 1\.7/);
+  assert.match(source, /this\.renderer\.shadowMap\.needsUpdate = true/);
+  assert.match(source, /this\.shadowFloor\.visible = false/);
+  assert.match(source, /disposeMesh\(this\.shadowFloor\)/);
+});
+
 test('3D viewer has a real prerendered route and bundled STEP runtime', async () => {
   const html = await read('dist/visualizador3d.html');
   assert.match(html, /data-prerendered="true"/);
