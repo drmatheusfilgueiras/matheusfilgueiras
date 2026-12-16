@@ -264,18 +264,6 @@ export default function CadViewerPage() {
     engine.setPartsColor(selected.map((part) => part.id), hex);
     setModel(engine.modelInfo());
   };
-  const changeTransformMode = (mode) => {
-    const next = transformMode === mode ? null : mode;
-    if (next && measureMode) changeMeasure(false);
-    viewerRef.current?.setTransformMode(next);
-    setTransformMode(next);
-  };
-  const toggleSection = () => {
-    const next = !sectionMode;
-    viewerRef.current?.setSectionEnabled(next);
-    if (next && measureMode) changeMeasure(false);
-    setSectionMode(next);
-  };
   const changeSectionCut = (side, value) => {
     const next = Number(value);
     viewerRef.current?.setSectionCut(side, next);
@@ -589,11 +577,11 @@ export default function CadViewerPage() {
             <div className="cad-inspector-rail" aria-label="Ferramentas compactas">
               <button type="button" title="Expandir propriedades" aria-label="Expandir painel de propriedades" onClick={() => setInspectorCollapsed(false)}><PanelRightOpen size={19}/></button>
               <span className="cad-rail-divider" aria-hidden="true" />
-              <button type="button" title="Propriedades" aria-label="Abrir propriedades do modelo" onClick={() => setInspectorCollapsed(false)}><FileBox size={19}/></button>
+              <button type="button" title="Propriedades" aria-label="Abrir propriedades do modelo" onClick={() => { setInspectorCollapsed(false); setActiveInspectorTool('info'); }}><FileBox size={19}/></button>
               <button type="button" title="Enquadrar modelo" aria-label="Enquadrar modelo" disabled={!hasModel} onClick={() => viewerRef.current?.fit()}><Focus size={19}/></button>
               <button type="button" title="Vista isométrica" aria-label="Vista isométrica" disabled={!ready} onClick={() => changeView('iso')}><Scan size={19}/></button>
-              <button type="button" title="Medir distância" aria-label="Medir distância" aria-pressed={measureMode} disabled={!hasModel} onClick={() => { setInspectorCollapsed(false); changeMeasure(!measureMode); }}><Ruler size={19}/></button>
-              <button type="button" title="Opções de exibição" aria-label="Abrir opções de exibição" onClick={() => setInspectorCollapsed(false)}><Monitor size={19}/></button>
+              <button type="button" title="Medir distância" aria-label="Medir distância" aria-pressed={measureMode} disabled={!hasModel} onClick={() => { setInspectorCollapsed(false); openInspectorTool('measure'); }}><Ruler size={19}/></button>
+              <button type="button" title="Opções de exibição" aria-label="Abrir opções de exibição" onClick={() => { setInspectorCollapsed(false); setActiveInspectorTool('display'); }}><Monitor size={19}/></button>
               <button type="button" title="Salvar imagem PNG" aria-label="Salvar imagem PNG" disabled={!hasModel} onClick={saveScreenshot}><Download size={19}/></button>
               <button type="button" title="Ajuda" aria-label="Abrir ajuda" onClick={() => setShowHelp(true)}><CircleHelp size={19}/></button>
             </div>
@@ -746,7 +734,7 @@ export default function CadViewerPage() {
                             : 'Escolha dois pontos da superfície.'}</span>}
                   <div className="cad-measure-controls">
                     <button type="button" onClick={() => viewerRef.current?.clearMeasurement()}>Reiniciar pontos</button>
-                    <button type="button" onClick={() => changeMeasure(false)}>Concluir</button>
+                    <button type="button" onClick={() => { changeMeasure(false); setActiveInspectorTool(null); }}>Concluir</button>
                   </div>
                   {measurements.length > 0 && (
                     <div className="cad-measure-list">
@@ -920,6 +908,7 @@ export default function CadViewerPage() {
               <li><strong>Análise geométrica:</strong> escolha duas peças para identificar possíveis interferências, ou uma peça para gerar um mapa de espessura aproximado. Limpar análise restaura as cores originais.</li>
               <li><strong>Recorte:</strong> ative em Propriedades e deslize as barras inferior (horizontal) e direita (vertical). É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
+              <li><strong>Ferramentas:</strong> selecione um botão na barra direita para abrir seus controles logo abaixo. Só um painel de detalhes fica aberto por vez; clicar novamente recolhe a ferramenta.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
               <li><strong>PLY:</strong> aceita malhas triangulares ASCII ou binárias, preservando cores por vértice quando fornecidas; nuvens apenas de pontos não são suportadas.</li>
               <li><strong>STEP:</strong> a primeira conversão baixa o módulo OpenCascade/WebAssembly. Os modelos são triangulados apenas para exibição.</li>
