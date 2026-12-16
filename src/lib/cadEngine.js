@@ -38,7 +38,6 @@ export class CadEngine {
     this.nextLayerId = 1;
     this.selected = null;
     this.selectedIds = new Set();
-    this.selectionOutlines = new Map();
     this.groupPivot = new THREE.Group();
     this.groupPivot.name = 'Seleção múltipla';
     this.scene.add(this.groupPivot);
@@ -650,21 +649,30 @@ export class CadEngine {
       .filter((part) => requested.has(part.id) && part.object.visible &&
         this.layers.find((layer) => layer.id === part.layerId)?.visible)
       .map((part) => part.id));
-    for (const outline of this.selectionOutlines.values()) {
-      outline.parent?.remove(outline);
-      disposeMesh(outline);
+    // Selection is represented by a subtle material tint, not geometry edges.
+    // EdgesGeometry with depthTest:false leaked hidden/internal dental surfaces
+    // through the visible mesh, producing cyan lines across the prosthesis.
+    for (const part of this.parts) {
+      materialsOf(part.object).forEach((material) => {
+        const original = material.userData?.cadSelectionEmissive;
+        if (original && material.emissive) {
+          material.emissive.copy(original.color);
+          material.emissiveIntensity = original.intensity;
+          delete material.userData.cadSelectionEmissive;
+        }
+      });
     }
-    this.selectionOutlines.clear();
     const chosen = this.parts.filter((part) => this.selectedIds.has(part.id));
     chosen.forEach((part) => {
-      const outline = new THREE.LineSegments(
-        new THREE.EdgesGeometry(part.object.geometry, 22),
-        new THREE.LineBasicMaterial({ color: 0x65b7ff, transparent: true, opacity: .95, depthTest: false }),
-      );
-      outline.raycast = () => {};
-      outline.renderOrder = 8;
-      part.object.add(outline);
-      this.selectionOutlines.set(part.id, outline);
+      materialsOf(part.object).forEach((material) => {
+        if (!material.emissive) return;
+        material.userData.cadSelectionEmissive = {
+          color: material.emissive.clone(),
+          intensity: material.emissiveIntensity,
+        };
+        material.emissive.setHex(0x1c78bd);
+        material.emissiveIntensity = 0.22;
+      });
     });
     this.selected = chosen.length === 1 ? chosen[0].object : null;
     if (chosen.length > 1) {
