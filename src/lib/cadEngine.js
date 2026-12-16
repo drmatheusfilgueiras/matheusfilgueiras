@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { cubeCssMatrix, presetCameraOrientation, stepCameraOrientation } from './cadOrientation.js';
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
@@ -42,6 +43,7 @@ export class CadEngine {
     this.projection = 'perspective';
     this.baseDistance = 210;
     this.disposed = false;
+    this.cameraMotion = null;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -78,6 +80,10 @@ export class CadEngine {
     this.controls.maxDistance = 100000;
     this.controls.target.set(0, 0, 0);
     this.controls.update();
+    this.onControlStart = () => { this.cameraMotion = null; };
+    this.onControlsChange = () => this.notifyOrientation();
+    this.controls.addEventListener('start', this.onControlStart);
+    this.controls.addEventListener('change', this.onControlsChange);
 
     // Less uniform ambient light makes cavities, curvature and edges easier to read.
     this.scene.add(new THREE.HemisphereLight(0xd8eaff, 0x25344c, 1.45));
@@ -137,9 +143,55 @@ export class CadEngine {
     this.resize();
     this.renderer.setAnimationLoop(() => {
       if (this.disposed) return;
-      this.controls.update();
+      if (this.cameraMotion) this.advanceCameraMotion();
+      else this.controls.update();
       this.renderer.render(this.scene, this.camera);
     });
+    this.notifyOrientation();
+  }
+
+  notifyOrientation() {
+    this.callbacks.onOrientation?.(cubeCssMatrix(this.camera));
+  }
+
+  advanceCameraMotion() {
+    const motion = this.cameraMotion;
+    if (!motion) return;
+    const progress = motion.duration
+      ? Math.min(1, (performance.now() - motion.startedAt) / motion.duration)
+      : 1;
+    const eased = 1 - Math.pow(1 - progress, 3);
+    this.camera.quaternion.copy(motion.start).slerp(motion.end, eased);
+    this.camera.position.copy(motion.target).add(
+      new THREE.Vector3(0, 0, motion.distance).applyQuaternion(this.camera.quaternion),
+    );
+    this.camera.updateMatrixWorld(true);
+    this.notifyOrientation();
+    if (progress === 1) {
+      this.camera.up.copy(motion.up);
+      this.cameraMotion = null;
+      this.controls.update();
+    }
+  }
+
+  rotateTo(direction, up) {
+    this.cameraMotion = null;
+    const target = this.controls.target.clone();
+    const distance = Math.max(this.camera.position.distanceTo(target), 0.01);
+    const destination = this.camera.clone();
+    destination.position.copy(target).add(direction.clone().normalize().multiplyScalar(distance));
+    destination.up.copy(up);
+    destination.lookAt(target);
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    this.cameraMotion = {
+      start: this.camera.quaternion.clone(),
+      end: destination.quaternion.clone(),
+      target,
+      distance,
+      up: up.clone(),
+      startedAt: performance.now(),
+      duration: reducedMotion ? 0 : 310,
+    };
   }
 
   resize() {
@@ -244,6 +296,7 @@ export class CadEngine {
 
   fit() {
     if (!this.model) return;
+    this.cameraMotion = null;
     const fov = this.perspective.fov * Math.PI / 180;
     const distance = Math.max(this.radius / Math.sin(fov / 2) * 1.28, 1);
     this.baseDistance = distance;
@@ -266,23 +319,18 @@ export class CadEngine {
   }
 
   view(direction) {
-    const vectors = {
-      iso: [1, -1, 0.82], front: [0, -1, 0], back: [0, 1, 0],
-      right: [1, 0, 0], left: [-1, 0, 0], top: [0, 0, 1], bottom: [0, 0, -1],
-    };
-    const vector = vectors[direction] || vectors.iso;
-    const distance = Math.max(this.camera.position.distanceTo(this.controls.target), this.baseDistance || 1);
-    const target = this.controls.target.clone();
-    this.camera.up.set(0, 0, 1);
-    if (direction === 'top') this.camera.up.set(0, 1, 0);
-    if (direction === 'bottom') this.camera.up.set(0, -1, 0);
-    this.camera.position.copy(target.clone().add(new THREE.Vector3(...vector).normalize().multiplyScalar(distance)));
-    this.camera.lookAt(target);
-    this.controls.update();
+    const orientation = presetCameraOrientation(direction);
+    this.rotateTo(orientation.direction, orientation.up);
+  }
+
+  stepView(arrow) {
+    const orientation = stepCameraOrientation(this.camera, this.controls.target, arrow);
+    this.rotateTo(orientation.direction, orientation.up);
   }
 
   setProjection(mode) {
     if (mode !== 'orthographic' && mode !== 'perspective') return;
+    this.cameraMotion = null;
     if (this.projection === mode) return;
     const prev = this.camera;
     this.projection = mode;
@@ -298,6 +346,7 @@ export class CadEngine {
     this.controls.object = this.camera;
     this.resize();
     this.controls.update();
+    this.notifyOrientation();
   }
 
   setGrid(value) { this.grid.visible = !!value; }
@@ -448,6 +497,8 @@ export class CadEngine {
     this.resizeObserver.disconnect();
     this.renderer.domElement.removeEventListener('pointerdown', this.pointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.pointerUp);
+    this.controls.removeEventListener('change', this.onControlsChange);
+    this.controls.removeEventListener('start', this.onControlStart);
     this.controls.dispose();
     this.clearModel();
     disposeMesh(this.grid);
