@@ -27,6 +27,8 @@ jobs:
         run: npm run build
       - name: Check public HTML and agent resources
         run: npm run test:agent
+      - name: Test CAD 3D viewer and bundled STEP runtime
+        run: node --test tests/cad-viewer.test.mjs
       - name: Check chat login and contact layout
         run: node --test tests/chat-auth-security.test.mjs
       - name: Check all PHP endpoints
