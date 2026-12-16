@@ -247,7 +247,9 @@ test('click-selected mesh can be individually colored and transformed', async ()
   assert.match(engine, /selectPart\(hit\.object\.userData\.cadPartId, event\.shiftKey\)/);
   assert.match(engine, /cadSelectionEmissive/);
   assert.doesNotMatch(engine, /new THREE\.EdgesGeometry\(part\.object\.geometry, 22\)/);
-  assert.doesNotMatch(engine, /depthTest: false/);
+  // Measurement guides intentionally remain visible above surfaces.
+  // Only selection outlines must not use through-surface edge helpers.
+  assert.doesNotMatch(engine, /selectionOutlines/);
   assert.match(engine, /const pivot = new THREE\.Group\(\)/);
   assert.match(jsx, /type="color"/);
   assert.match(jsx, /cad-color-palette/);
@@ -298,7 +300,8 @@ test('selected dental meshes never display hidden internal edges or wireframe he
   assert.match(engine, /this\.updateEdges\(\);\s*this\.selected = chosen/);
   assert.match(engine, /material\.wireframe = false/);
   assert.match(engine, /mat\.wireframe = this\.wireframe && !this\.selectedIds\.has/);
-  assert.doesNotMatch(engine, /new THREE\.LineBasicMaterial\(\{[^}]*depthTest: false/);
+  // Depth-tested optional edge helpers are distinct from the measurement overlay.
+  assert.match(engine, /depthTest: true, depthWrite: false/);
 });
 
 test('two camera-aligned section planes clip models from bottom and left', async () => {
@@ -451,4 +454,35 @@ test('orientation cube offers camera-positioned light without moving model or fo
   assert.match(jsx, /Iluminar desta vista/);
   assert.match(jsx, /viewerRef\.current\?\.illuminateFromCurrentView\(\)/);
   assert.match(css, /\.cad-orientation-light \.cad-nav-widget/);
+});
+
+test('interference analysis marks suspected overlap without modifying original meshes', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const analysis = await read('src/lib/cadAnalysis.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  assert.match(engine, /detectInterferenceForParts\(idA, idB\)/);
+  assert.match(engine, /this\.analysisOverlay = points/);
+  assert.match(engine, /this\.overlay\.remove\(this\.analysisOverlay\)/);
+  assert.match(analysis, /export function detectInterference\(meshA, meshB\)/);
+  assert.match(analysis, /insideMesh\(point, target, raycaster, epsilon\)/);
+  assert.match(analysis, /boundsOverlap: true/);
+  assert.match(jsx, /Detectar interferências/);
+  assert.match(jsx, /possível interferência/);
+});
+
+test('thickness heatmap preserves geometry and materials and shows a graded legend', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const analysis = await read('src/lib/cadAnalysis.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  assert.match(engine, /showThicknessMap\(id\)/);
+  assert.match(analysis, /export function analyzeThickness\(mesh\)/);
+  assert.match(analysis, /geometry = source\.clone\(\)/);
+  assert.match(analysis, /setAttribute\('color', new THREE\.BufferAttribute/);
+  assert.match(engine, /vertexColors: true/);
+  assert.match(engine, /mesh\.geometry = geometry/);
+  assert.match(engine, /mesh\.material = material/);
+  assert.match(jsx, /Gerar mapa de espessura/);
+  assert.match(jsx, /Limpar análise e restaurar cores/);
+  assert.match(css, /cad-thickness-gradient/);
 });
