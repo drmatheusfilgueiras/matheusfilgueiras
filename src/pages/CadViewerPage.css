@@ -383,3 +383,19 @@
 .cad-scale-lock { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 11px; min-height: 40px; border: 1px solid #dce5ee; border-radius: 9px; color: #526b85; background: #f8fafc; font-size: 11px; font-weight: 700; }
 .cad-scale-lock.cad-scale-locked { color: #075fb9; background: #ecf5ff; border-color: #b6d5f5; }
 .cad-scale-lock:hover { border-color: #8bb8ee; }
+
+/* Selected mesh inspector and material color picker */
+.cad-selection-target { display: flex; flex-direction: column; gap: 5px; background: #edf5ff; border: 1px solid #bfd7f2; border-radius: 10px; padding: 12px; min-width: 0; }
+.cad-selection-target strong { font-size: 12px; color: #225b94; overflow-wrap: anywhere; }
+.cad-selection-target small { font-size: 10px; color: #708aa6; line-height: 1.4; }
+.cad-color-editor { display: grid; gap: 11px; border-top: 1px solid #e5ebf3; padding-top: 16px; }
+.cad-color-editor > small { color: #8797aa; font-size: 10px; line-height: 1.5; }
+.cad-color-choice { display: grid; gap: 12px; }
+.cad-color-input { display: flex; align-items: center; gap: 10px; border: 1px solid #dce6f0; border-radius: 10px; padding: 8px 10px; cursor: pointer; font-size: 11px; font-weight: 700; color: #4d6f90; }
+.cad-color-input input[type="color"] { appearance: none; width: 36px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; flex-shrink: 0; }
+.cad-color-input input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.cad-color-input input[type="color"]::-webkit-color-swatch { border: 1px solid #d5e0ec; border-radius: 7px; }
+.cad-color-palette { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 5px; }
+.cad-color-palette button { width: 100%; aspect-ratio: 1; border-radius: 7px; border: 1px solid #94a3b833; transition: transform .15s, box-shadow .15s; }
+.cad-color-palette button:hover { transform: scale(1.13); box-shadow: 0 0 0 2px #91bff4; }
+.cad-color-palette button:focus-visible { outline: 3px solid #5b9de8; outline-offset: 2px; }
