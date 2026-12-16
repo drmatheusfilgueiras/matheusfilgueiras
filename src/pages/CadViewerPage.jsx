@@ -64,7 +64,12 @@ export default function CadViewerPage() {
             setSelected(parts);
             setTransformScope(parts.length > 1 ? 'multi' : parts.length === 1 ? 'part:' + parts[0].id : null);
           },
-          onTransformChange: (info) => { if (!cancelled) setModel(info); },
+          onTransformChange: (info) => {
+            if (cancelled) return;
+            setModel(info);
+            setSectionMode(engine.sectionEnabled);
+            setSectionCuts({ ...engine.sectionCuts });
+          },
           onHistoryChange: (next) => { if (!cancelled) setHistory(next); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onOrientation: (matrix) => {
@@ -449,21 +454,45 @@ export default function CadViewerPage() {
                 <label className="cad-section-slider cad-section-top" title="Recortar de cima para baixo">
                   <span>CIMA</span>
                   <input type="range" min="0" max="100" value={sectionCuts.top}
+                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                    onBlur={() => viewerRef.current?.endHistoryGesture()}
+                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
                     onChange={(event) => changeSectionCut('top', event.target.value)} aria-label="Recortar a partir de cima"/>
                 </label>
                 <label className="cad-section-slider cad-section-bottom" title="Recortar de baixo para cima">
                   <span>BAIXO</span>
                   <input type="range" min="0" max="100" value={sectionCuts.bottom}
+                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                    onBlur={() => viewerRef.current?.endHistoryGesture()}
+                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
                     onChange={(event) => changeSectionCut('bottom', event.target.value)} aria-label="Recortar a partir de baixo"/>
                 </label>
                 <label className="cad-section-slider cad-section-left" title="Recortar da esquerda para a direita">
                   <span>ESQUERDA</span>
                   <input type="range" min="0" max="100" value={sectionCuts.left}
+                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                    onBlur={() => viewerRef.current?.endHistoryGesture()}
+                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
                     onChange={(event) => changeSectionCut('left', event.target.value)} aria-label="Recortar a partir da esquerda"/>
                 </label>
                 <label className="cad-section-slider cad-section-right" title="Recortar da direita para a esquerda">
                   <span>DIREITA</span>
                   <input type="range" min="0" max="100" value={sectionCuts.right}
+                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                    onBlur={() => viewerRef.current?.endHistoryGesture()}
+                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
                     onChange={(event) => changeSectionCut('right', event.target.value)} aria-label="Recortar a partir da direita"/>
                 </label>
               </div>
