@@ -602,6 +602,7 @@ export class CadEngine {
   }
 
   setSectionEnabled(enabled) {
+    this.clearAnalysis();
     const before = this.captureState();
     this.sectionEnabled = !!enabled;
     if (this.sectionEnabled) {
@@ -961,6 +962,7 @@ export class CadEngine {
   }
 
   setLayerOpacity(id, opacity) {
+    this.clearAnalysis();
     const layer = this.layers.find((item) => item.id === id);
     if (!layer || layer.deleted) return;
     const before = this.captureState();
@@ -1092,6 +1094,7 @@ export class CadEngine {
   }
 
   setWireframe(value) {
+    this.clearAnalysis();
     this.wireframe = !!value;
     this.parts.forEach(({ object }) => materialsOf(object).forEach((mat) => {
       mat.wireframe = this.wireframe && !this.selectedIds.has(object.userData.cadPartId);
@@ -1322,13 +1325,17 @@ export class CadEngine {
     const generation = this.analysisGeneration;
     const { analyzeThickness } = await import('./cadAnalysis.js');
     if (this.disposed || generation !== this.analysisGeneration) return null;
-    // Remove selection tint before preserving the original material.
-    this.selectParts([]);
+    // Compute first so a validation error leaves the current selection intact.
     const result = analyzeThickness(part.object);
+    this.selectParts([]);
     const mesh = part.object;
+    const originalMaterial = materialsOf(mesh)[0];
     const material = new THREE.MeshStandardMaterial({
       color: 0xffffff, vertexColors: true, side: THREE.DoubleSide,
       roughness: 0.75, metalness: 0, flatShading: false,
+      transparent: !!originalMaterial?.transparent,
+      opacity: originalMaterial?.opacity ?? 1,
+      depthWrite: originalMaterial?.depthWrite ?? true,
       clippingPlanes: this.sectionEnabled ? this.sectionPlanes : [],
     });
     this.thicknessOverlay = { mesh, geometry: mesh.geometry, material: mesh.material };
