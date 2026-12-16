@@ -300,3 +300,24 @@ test('selected dental meshes never display hidden internal edges or wireframe he
   assert.match(engine, /mat\.wireframe = this\.wireframe && !this\.selectedIds\.has/);
   assert.doesNotMatch(engine, /new THREE\.LineBasicMaterial\(\{[^}]*depthTest: false/);
 });
+
+test('four directional section planes clip dental models without changing geometry', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  assert.match(engine, /this\.renderer\.localClippingEnabled = true/);
+  assert.match(engine, /setSectionEnabled\(enabled\)/);
+  assert.match(engine, /setSectionCut\(side, amount\)/);
+  assert.match(engine, /resetSectionCuts\(\)/);
+  assert.match(engine, /setFromNormalAndCoplanarPoint/);
+  assert.match(engine, /this\.camera\.matrixWorld/);
+  assert.match(engine, /this\.restoreSectionMaterials\(\)/);
+  assert.match(engine, /material\.clippingPlanes = this\.sectionPlanes/);
+  for (const side of ['top', 'bottom', 'left', 'right']) {
+    assert.match(jsx, new RegExp('cad-section-' + side));
+    assert.match(jsx, new RegExp("changeSectionCut\\('" + side + "'"));
+  }
+  assert.match(jsx, /Recorte/);
+  assert.match(jsx, /Restaurar recorte/);
+  assert.match(css, /\.cad-section-overlay/);
+});
