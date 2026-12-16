@@ -60,6 +60,7 @@ export class CadEngine {
     this.scaleDragStart = null;
     this.sectionEnabled = false;
     this.sectionCuts = { left: 0, bottom: 0 };
+    this.sectionBasis = null;
     this.sectionPlanes = Array.from({ length: 2 }, () => new THREE.Plane());
     this.sectionMaterials = new Map();
     this.undoStack = [];
@@ -300,6 +301,7 @@ export class CadEngine {
     this.restoreSectionMaterials();
     this.sectionEnabled = false;
     this.sectionCuts = { left: 0, bottom: 0 };
+    this.sectionBasis = null;
     this.undoStack = [];
     this.redoStack = [];
     this.dragBefore = null;
@@ -429,7 +431,7 @@ export class CadEngine {
     });
     return {
       assembly: this.model ? transform(this.model) : null,
-      section: { enabled: this.sectionEnabled, cuts: { ...this.sectionCuts } },
+      section: { enabled: this.sectionEnabled, cuts: { ...this.sectionCuts }, basis: this.sectionBasis ? { ...this.sectionBasis, right: [...this.sectionBasis.right], up: [...this.sectionBasis.up] } : null },
       layers: this.layers.map((layer) => ({
         id: layer.id, visible: layer.visible, deleted: !!layer.deleted,
         opacity: layer.opacity, transform: transform(layer.group),
@@ -474,6 +476,7 @@ export class CadEngine {
     restoreTransform(this.model, snapshot.assembly);
     if (snapshot.section) {
       this.sectionCuts = { ...snapshot.section.cuts };
+      this.sectionBasis = snapshot.section.basis ? { ...snapshot.section.basis, right: [...snapshot.section.basis.right], up: [...snapshot.section.basis.up] } : null;
       this.setSectionEnabled(snapshot.section.enabled);
     }
     for (const state of snapshot.layers) {
@@ -557,7 +560,11 @@ export class CadEngine {
   setSectionCut(side, amount) {
     if (!['left', 'bottom'].includes(side)) return;
     const before = this.captureState();
-    this.sectionCuts[side] = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
+    const next = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
+    // Capture the camera's axes only when the first cut actually begins.
+    if (this.sectionEnabled && next > 0 && !this.sectionBasis) this.captureSectionBasis();
+    this.sectionCuts[side] = next;
+    if (this.sectionCuts.left === 0 && this.sectionCuts.bottom === 0) this.sectionBasis = null;
     if (this.sectionEnabled) this.updateSectionPlanes();
     this.recordChange(before);
   }
@@ -565,6 +572,7 @@ export class CadEngine {
   resetSectionCuts() {
     const before = this.captureState();
     this.sectionCuts = { left: 0, bottom: 0 };
+    this.sectionBasis = null;
     if (this.sectionEnabled) this.updateSectionPlanes();
     this.recordChange(before);
   }
@@ -596,14 +604,15 @@ export class CadEngine {
     this.sectionMaterials.clear();
   }
 
-  updateSectionPlanes() {
-    if (!this.sectionEnabled || !this.model) return;
-    // Screen-space sectioning follows the camera; each slider controls exactly one plane.
-    this.camera.updateMatrixWorld();
-    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
-    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+  captureSectionBasis() {
+    if (!this.model) return;
     const bounds = this.visibleBounds();
     if (bounds.isEmpty()) return;
+    this.camera.updateMatrixWorld(true);
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+    // Lock the world-space orientation AND extent at the start of the first cut.
+    // Future camera rotations must not affect existing section planes.
     const corners = [
       [bounds.min.x, bounds.min.y, bounds.min.z], [bounds.min.x, bounds.min.y, bounds.max.z],
       [bounds.min.x, bounds.max.y, bounds.min.z], [bounds.min.x, bounds.max.y, bounds.max.z],
@@ -612,17 +621,31 @@ export class CadEngine {
     ];
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     corners.forEach(([x, y, z]) => {
-      const point = new THREE.Vector3(x, y, z);
-      const u = point.dot(right), v = point.dot(up);
-      minX = Math.min(minX, u); maxX = Math.max(maxX, u);
-      minY = Math.min(minY, v); maxY = Math.max(maxY, v);
+      const vertex = new THREE.Vector3(x, y, z);
+      const projectedX = vertex.dot(right);
+      const projectedY = vertex.dot(up);
+      minX = Math.min(minX, projectedX); maxX = Math.max(maxX, projectedX);
+      minY = Math.min(minY, projectedY); maxY = Math.max(maxY, projectedY);
     });
-    // Three.js clips the negative half-space (Plane.distanceToPoint < 0).
-    // Keep the positive side of each plane: x >= left and y >= bottom.
-    // At zero the planes remain outside the visible bounds.
     const epsilon = Math.max(maxX - minX, maxY - minY, 1) * 0.0001;
-    const leftCut = minX - epsilon + (maxX - minX + 2 * epsilon) * this.sectionCuts.left / 100;
-    const bottomCut = minY - epsilon + (maxY - minY + 2 * epsilon) * this.sectionCuts.bottom / 100;
+    this.sectionBasis = {
+      right: right.toArray(), up: up.toArray(),
+      minX: minX - epsilon, maxX: maxX + epsilon,
+      minY: minY - epsilon, maxY: maxY + epsilon,
+    };
+  }
+
+  updateSectionPlanes() {
+    if (!this.sectionEnabled || !this.model) return;
+    // Before the first cut, follow the camera. Once cutting starts, preserve
+    // the original world-space planes across view changes and orbiting.
+    if (!this.sectionBasis) this.captureSectionBasis();
+    const basis = this.sectionBasis;
+    if (!basis) return;
+    const right = new THREE.Vector3().fromArray(basis.right);
+    const up = new THREE.Vector3().fromArray(basis.up);
+    const leftCut = basis.minX + (basis.maxX - basis.minX) * this.sectionCuts.left / 100;
+    const bottomCut = basis.minY + (basis.maxY - basis.minY) * this.sectionCuts.bottom / 100;
     this.sectionPlanes[0].setFromNormalAndCoplanarPoint(right, right.clone().multiplyScalar(leftCut));
     this.sectionPlanes[1].setFromNormalAndCoplanarPoint(up, up.clone().multiplyScalar(bottomCut));
   }
