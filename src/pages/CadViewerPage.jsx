@@ -49,7 +49,7 @@ export default function CadViewerPage() {
   const [uniformScale, setUniformScale] = useState(true);
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
   const [sectionMode, setSectionMode] = useState(false);
-  const [sectionCuts, setSectionCuts] = useState({ top: 0, bottom: 0, left: 0, right: 0 });
+  const [sectionCuts, setSectionCuts] = useState({ left: 0, bottom: 0 });
 
   useEffect(() => {
     aliveRef.current = true;
@@ -230,7 +230,7 @@ export default function CadViewerPage() {
   };
   const resetSection = () => {
     viewerRef.current?.resetSectionCuts();
-    setSectionCuts({ top: 0, bottom: 0, left: 0, right: 0 });
+    setSectionCuts({ left: 0, bottom: 0 });
   };
   const changeUniformScale = () => {
     const next = !uniformScale;
@@ -249,7 +249,7 @@ export default function CadViewerPage() {
     const next = viewerRef.current?.removeLayer(id) || null;
     setModel(next);
     if (!next) { setSelected([]); setTransformScope(null); }
-    if (!next) { setFilename(''); setBytes(0); setFormat(''); setTransformMode(null); setSectionMode(false); setSectionCuts({ top: 0, bottom: 0, left: 0, right: 0 }); }
+    if (!next) { setFilename(''); setBytes(0); setFormat(''); setTransformMode(null); setSectionMode(false); setSectionCuts({ left: 0, bottom: 0 }); }
   };
   const setVisibility = (id, visible) => {
     viewerRef.current?.setPartVisible(id, visible);
@@ -447,34 +447,10 @@ export default function CadViewerPage() {
             )}
             {sectionMode && hasModel && (
               <div className="cad-section-overlay" aria-label="Controles de recorte 3D">
-                {sectionCuts.top > 0 && <div className="cad-section-guide cad-section-guide-horizontal" style={{ top: sectionCuts.top + '%' }}/>}
-                {sectionCuts.bottom > 0 && <div className="cad-section-guide cad-section-guide-horizontal" style={{ bottom: sectionCuts.bottom + '%' }}/>}
                 {sectionCuts.left > 0 && <div className="cad-section-guide cad-section-guide-vertical" style={{ left: sectionCuts.left + '%' }}/>}
-                {sectionCuts.right > 0 && <div className="cad-section-guide cad-section-guide-vertical" style={{ right: sectionCuts.right + '%' }}/>}
-                <label className="cad-section-slider cad-section-top" title="Recortar de cima para baixo">
-                  <span>CIMA</span>
-                  <input type="range" min="0" max="100" value={sectionCuts.top}
-                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
-                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
-                    onBlur={() => viewerRef.current?.endHistoryGesture()}
-                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
-                    onChange={(event) => changeSectionCut('top', event.target.value)} aria-label="Recortar a partir de cima"/>
-                </label>
-                <label className="cad-section-slider cad-section-bottom" title="Recortar de baixo para cima">
-                  <span>BAIXO</span>
-                  <input type="range" min="0" max="100" value={sectionCuts.bottom}
-                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
-                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
-                    onBlur={() => viewerRef.current?.endHistoryGesture()}
-                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
-                    onChange={(event) => changeSectionCut('bottom', event.target.value)} aria-label="Recortar a partir de baixo"/>
-                </label>
-                <label className="cad-section-slider cad-section-left" title="Recortar da esquerda para a direita">
-                  <span>ESQUERDA</span>
+                {sectionCuts.bottom > 0 && <div className="cad-section-guide cad-section-guide-horizontal" style={{ bottom: sectionCuts.bottom + '%' }}/>}
+                <label className="cad-section-slider cad-section-bottom" title="Recortar horizontalmente da esquerda para a direita">
+                  <span>HORIZONTAL</span>
                   <input type="range" min="0" max="100" value={sectionCuts.left}
                     onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
                     onPointerUp={() => viewerRef.current?.endHistoryGesture()}
@@ -482,18 +458,18 @@ export default function CadViewerPage() {
                     onBlur={() => viewerRef.current?.endHistoryGesture()}
                     onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
                     onKeyUp={() => viewerRef.current?.endHistoryGesture()}
-                    onChange={(event) => changeSectionCut('left', event.target.value)} aria-label="Recortar a partir da esquerda"/>
+                    onChange={(event) => changeSectionCut('left', event.target.value)} aria-label="Recorte horizontal da esquerda para a direita"/>
                 </label>
-                <label className="cad-section-slider cad-section-right" title="Recortar da direita para a esquerda">
-                  <span>DIREITA</span>
-                  <input type="range" min="0" max="100" value={sectionCuts.right}
+                <label className="cad-section-slider cad-section-right" title="Recortar verticalmente de baixo para cima">
+                  <span>VERTICAL</span>
+                  <input type="range" min="0" max="100" value={sectionCuts.bottom}
                     onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
                     onPointerUp={() => viewerRef.current?.endHistoryGesture()}
                     onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
                     onBlur={() => viewerRef.current?.endHistoryGesture()}
                     onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
                     onKeyUp={() => viewerRef.current?.endHistoryGesture()}
-                    onChange={(event) => changeSectionCut('right', event.target.value)} aria-label="Recortar a partir da direita"/>
+                    onChange={(event) => changeSectionCut('bottom', event.target.value)} aria-label="Recorte vertical de baixo para cima"/>
                 </label>
               </div>
             )}
@@ -561,7 +537,7 @@ export default function CadViewerPage() {
               {sectionMode && (
                 <div className="cad-section-properties">
                   <span className="cad-property-label">RECORTE ATIVO</span>
-                  <p className="cad-unit-note">Deslize os controles nas bordas da visualização para revelar o interior do modelo. O recorte acompanha a câmera e não modifica o arquivo.</p>
+                  <p className="cad-unit-note">Deslize a barra inferior para recortar da esquerda para a direita e a barra direita para recortar de baixo para cima. O recorte acompanha a câmera e não modifica o arquivo.</p>
                   <button type="button" onClick={resetSection} className="cad-section-reset">Restaurar recorte</button>
                 </div>
               )}
@@ -681,16 +657,16 @@ export default function CadViewerPage() {
               <li><strong>Panorâmica:</strong> arraste com o botão direito ou Shift + botão esquerdo.</li>
               <li><strong>Zoom:</strong> utilize a roda do mouse ou o gesto de pinça.</li>
               <li><strong>Camadas:</strong> importe vários arquivos, ajuste a transparência pelo controle deslizante e oculte ou remova cada camada.</li>
-              <li><strong>Posição:</strong> selecione a camada ou o conjunto e arraste as setas para mover por eixo; o centro move no plano da visão.</li>
-              <li><strong>Orientação:</strong> arraste os anéis de rotação em torno dos eixos.</li>
-              <li><strong>Escala:</strong> arraste as alças e use o cadeado para preservar as proporções ou liberar a alteração independente dos eixos.</li>
+              <li><strong>Posição:</strong> arraste as setas para mover os objetos; segure Shift para deslocar em passos de 0,1 unidade do modelo (mm em STEP ou arquivos interpretados em mm).</li>
+              <li><strong>Orientação:</strong> arraste os anéis de rotação em torno dos eixos. Segure Shift para girar de 10 em 10 graus.</li>
+              <li><strong>Escala:</strong> arraste as alças e use o cadeado para manter as proporções. Com Shift, a escala muda em incrementos de 0,1.</li>
               <li><strong>Seleção:</strong> clique numa peça para selecioná-la. Segure Shift e clique em outras peças para adicionar ou remover da seleção; todas recebem contorno azul.</li>
               <li><strong>Cores:</strong> aplique uma cor personalizada ou uma cor rápida a todas as peças selecionadas.</li>
               <li><strong>Histórico:</strong> Ctrl+Z desfaz e Ctrl+Y refaz transformações, cores, opacidade, visibilidade e exclusões. Também há botões em Ferramentas.</li>
               <li><strong>Excluir:</strong> selecione uma ou mais peças e pressione Delete. A exclusão pode ser desfeita.</li>
               <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
-              <li><strong>Recorte:</strong> ative em Propriedades e deslize os quatro controles nas bordas do canvas. É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
+              <li><strong>Recorte:</strong> ative em Propriedades e deslize as barras inferior (horizontal) e direita (vertical). É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
               <li><strong>STEP:</strong> a primeira conversão baixa o módulo OpenCascade/WebAssembly. Os modelos são triangulados apenas para exibição.</li>
