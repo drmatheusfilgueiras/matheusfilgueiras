@@ -31,7 +31,6 @@
 .cad-header-right { gap: 17px; }
 .cad-local-indicator { color: #53657a; font-size: 11px; font-weight: 600; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 .cad-status-dot { width: 7px; height: 7px; background: #29bd88; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 3px #29bd881b; flex-shrink: 0; }
-.cad-dot-muted { background: #9aa6b8; box-shadow: none; }
 .cad-header-divider { height: 28px; width: 1px; background: #e2e8f0; }
 .cad-header-help { color: #60738a; display: flex; gap: 8px; align-items: center; font-weight: 650; }
 .cad-header-help:hover { color: #0869d2; }
@@ -96,22 +95,6 @@
 .cad-sidebar-note { padding: 20px; border-top: 1px solid #e6ebf1; display: flex; gap: 8px; align-items: center; font-size: 10px; color: #91a0b1; }
 .cad-note-dot { width: 6px; height: 6px; background: #2bbd87; border-radius: 50%; }
 .cad-main { display: flex; flex-direction: column; overflow: hidden; min-width: 0; position: relative; }
-.cad-toolbar {
-  display: flex; gap: 12px; align-items: center; min-height: 63px; height: 63px;
-  padding: 0 16px; background: #fff; border-bottom: 1px solid #dfe5ee;
-  overflow-x: auto; white-space: nowrap; scrollbar-width: thin; z-index: 10;
-}
-.cad-toolbar-section { display: flex; gap: 5px; align-items: center; }
-.cad-toolbar-divider { width: 1px; height: 28px; background: #e2e7ee; flex-shrink: 0; }
-.cad-button {
-  min-height: 34px; padding: 0 11px; border-radius: 7px;
-  color: #5e7085; display: inline-flex; align-items: center; justify-content: center;
-  gap: 7px; font-size: 11px; font-weight: 700; transition: background .15s, color .15s;
-  border: 1px solid transparent; white-space: nowrap;
-}
-.cad-button:not(:disabled):hover { background: #f1f6fd; color: #0b67c3; }
-.cad-button-active { background: #e8f2ff; color: #0567c8; border-color: #c6dffc; }
-.cad-button-icon { width: 36px; min-width: 36px; padding: 0; }
 .cad-viewport { position: relative; min-height: 320px; flex: 1; overflow: hidden; background: #121d2b; }
 .cad-canvas-mount, .cad-canvas { position: absolute; inset: 0; height: 100%; width: 100%; display: block; }
 .cad-viewport-empty, .cad-loading {
@@ -142,26 +125,6 @@
   box-shadow: 0 12px 32px #0005; font-size: 12px;
 }
 .cad-error button { color: #a03d3d; flex-shrink: 0; }
-.cad-viewport-corner {
-  position: absolute; top: 18px; right: 17px; display: grid; gap: 4px;
-  color: #8ca9ca; font-size: 10px; font-weight: 700; border: 1px solid #46648250;
-  padding: 10px 12px; background: #15273bbf; border-radius: 8px; pointer-events: none;
-}
-.cad-viewport-corner b { margin-left: 7px; }
-.cad-orientation-label { color: #65a8f1; }
-.cad-viewport-bottom {
-  position: absolute; bottom: 20px; left: 20px; right: 20px;
-  display: flex; justify-content: space-between; gap: 12px; align-items: center;
-  pointer-events: none; color: #879ab0; font-size: 11px;
-}
-.cad-viewport-tip { display: flex; align-items: center; gap: 7px; }
-.cad-viewport-mode { color: #7c9ac0; font-size: 9px; font-weight: 800; letter-spacing: .13em; }
-.cad-bottom-bar {
-  min-height: 37px; background: #162436; color: #a1b3c6; border-top: 1px solid #2c4057;
-  display: flex; justify-content: space-between; gap: 20px; align-items: center;
-  padding: 0 16px; font-size: 10px; font-weight: 700; letter-spacing: .05em;
-}
-.cad-bottom-bar > div { display: inline-flex; align-items: center; gap: 9px; }
 .cad-properties { padding: 20px 18px 9px; }
 .cad-property-label, .cad-control-label { font-size: 9px; font-weight: 850; letter-spacing: .15em; color: #8d9aab; }
 .cad-file-name { margin-top: 8px; margin-bottom: 19px; color: #1e344d; font-size: 14px; font-weight: 700; word-break: break-word; display: block; }
@@ -220,9 +183,6 @@
 .cad-help-dialog .cad-help-disclaimer { font-size: 11px; background: #f0f5fa; padding: 12px; border-radius: 9px; }
 @media (max-width: 1350px) {
   .cad-layout { grid-template-columns: 225px minmax(0,1fr) 255px; }
-  .cad-toolbar { padding: 0 9px; gap: 6px; }
-  .cad-button { font-size: 10px; padding: 0 8px; }
-  .cad-button-icon { padding: 0; width: 33px; min-width: 33px; }
 }
 @media (max-width: 1000px) {
   .cad-layout { grid-template-columns: minmax(0,1fr) 270px; height: auto; min-height: 0; }
@@ -247,8 +207,6 @@
   .cad-sidebar-left { order: 1; }
   .cad-sidebar-right { order: 2; border: none; border-top: 1px solid #dce4ed; }
   .cad-sidebar-right, .cad-sidebar-left { overflow: visible; }
-  .cad-viewport-bottom { bottom: 14px; right: 12px; left: 12px; font-size: 10px; }
-  .cad-viewport-mode { display: none; }
   .cad-viewport-empty h2 { font-size: 29px; }
   .cad-viewport-empty { padding: 20px; }
   .cad-empty-visual { width: 100px; height: 100px; margin-bottom: 8px; }
@@ -261,4 +219,133 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .cad-page *, .cad-page *:before, .cad-page *:after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+
+/* Work surface: no second toolbar, no status strip, maximum room for 3D. */
+.cad-layout { transition: grid-template-columns .25s ease; }
+.cad-layout.cad-layout-inspector-collapsed { grid-template-columns: 254px minmax(0, 1fr) 58px; }
+.cad-main { min-height: 0; }
+.cad-viewport { flex: 1; min-height: 0; }
+
+/* Collapsible inspector. The narrow icon rail remains useful, not decorative. */
+.cad-sidebar-right-collapsed { overflow: hidden; }
+.cad-inspector-heading { justify-content: flex-start; }
+.cad-inspector-heading > span { flex: 1; }
+.cad-inspector-collapse {
+  flex: 0 0 32px; height: 32px; display: grid; place-items: center;
+  color: #7a8da2; border-radius: 8px; transition: color .16s, background .16s;
+}
+.cad-inspector-collapse:hover { color: #0869d2; background: #edf5fe; }
+.cad-inspector-rail {
+  width: 100%; display: flex; flex-direction: column;
+  align-items: center; gap: 10px; padding: 13px 6px; min-height: 0;
+}
+.cad-inspector-rail button {
+  flex: 0 0 42px; width: 42px; display: grid; place-items: center;
+  color: #71869d; border-radius: 11px;
+  transition: background .16s, color .16s;
+}
+.cad-inspector-rail button:hover:not(:disabled), .cad-inspector-rail button[aria-pressed="true"] {
+  color: #0869d2; background: #e9f3ff;
+}
+.cad-inspector-rail button:first-child { background: #f1f5fa; color: #396a99; }
+.cad-inspector-rail button:disabled { opacity: .38; }
+.cad-rail-divider { width: 24px; height: 1px; background: #e1e9f1; margin: 2px 0 3px; }
+.cad-inspector-tools { padding: 18px 16px 17px; border-bottom: 1px solid #e6edf3; }
+.cad-inspector-tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+.cad-inspector-tool-grid button {
+  min-height: 62px; padding: 9px 6px; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: #607b99; background: #f4f8fc; border: 1px solid #e3eaf1; border-radius: 11px;
+  font-size: 10px; font-weight: 750; transition: background .16s, border-color .16s, color .16s;
+}
+.cad-inspector-tool-grid button:hover:not(:disabled) {
+  color: #0869d2; background: #e9f3ff; border-color: #bddaf8;
+}
+.cad-inspector-tool-grid button.cad-tool-active {
+  color: #0562bd; background: #e4f1ff; border-color: #9ccbf6;
+}
+.cad-inspector-tool-grid button:disabled { opacity: .45; }
+
+/* Exocad-inspired directional widget, with native faces rather than an image.
+   The cube rotation is driven by the Three.js camera matrix. */
+.cad-nav-widget {
+  width: 138px; height: 138px;
+  position: absolute; right: 18px; bottom: 18px; z-index: 8;
+  border-radius: 21px;
+  border: 1px solid rgba(150, 194, 237, .22);
+  background: rgba(21, 36, 53, .83);
+  box-shadow: 0 15px 38px rgba(5, 13, 28, .27), inset 0 1px 0 rgba(255, 255, 255, .07);
+  backdrop-filter: blur(13px);
+  -webkit-backdrop-filter: blur(13px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cad-nav-arrow {
+  width: 31px; height: 31px; display: grid; place-items: center;
+  position: absolute; z-index: 2; border-radius: 9px;
+  color: #bdd2e7;
+  transition: background .15s, color .15s, transform .15s;
+}
+.cad-nav-arrow:hover:not(:disabled) { background: rgba(105, 166, 237, .19); color: #fff; }
+.cad-nav-arrow:active:not(:disabled) { background: rgba(105, 166, 237, .29); }
+.cad-nav-arrow-up { top: 3px; left: 50%; transform: translateX(-50%); }
+.cad-nav-arrow-down { bottom: 3px; left: 50%; transform: translateX(-50%); }
+.cad-nav-arrow-left { left: 3px; top: 50%; transform: translateY(-50%); }
+.cad-nav-arrow-right { right: 3px; top: 50%; transform: translateY(-50%); }
+.cad-nav-stage {
+  width: 70px; height: 70px; position: absolute; left: 33px; top: 33px;
+  perspective: 280px; pointer-events: none;
+}
+.cad-nav-cube {
+  width: 52px; height: 52px; position: absolute; left: 9px; top: 9px;
+  transform-style: preserve-3d; transform: rotateX(-25deg) rotateY(-35deg);
+  will-change: transform; pointer-events: auto;
+}
+.cad-nav-face {
+  position: absolute; inset: 0; width: 52px; height: 52px;
+  display: flex; justify-content: center; align-items: center;
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-radius: 5px;
+  background: linear-gradient(145deg, #e1effb 0%, #9bc7ee 100%);
+  box-shadow: inset 0 1px 4px rgba(255, 255, 255, .45);
+  font-size: 10px; font-weight: 800; letter-spacing: .04em; color: #25537d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  cursor: pointer; transition: background .15s, color .15s;
+}
+.cad-nav-face:hover:not(:disabled) { background: #f0f8ff; color: #065eae; }
+.cad-nav-face-front { transform: translateZ(26px); }
+.cad-nav-face-back { transform: rotateY(180deg) translateZ(26px); }
+.cad-nav-face-right { transform: rotateY(90deg) translateZ(26px); background: linear-gradient(130deg,#a9cfea,#7caad6); }
+.cad-nav-face-left { transform: rotateY(-90deg) translateZ(26px); }
+.cad-nav-face-top { transform: rotateX(90deg) translateZ(26px); background: linear-gradient(130deg,#f1f8ff,#beddfa); }
+.cad-nav-face-bottom { transform: rotateX(-90deg) translateZ(26px); background: #729ec7; color: #fff; }
+
+/* Tablet layout retains the right-side rail while the explorer wraps below. */
+@media (max-width: 1350px) and (min-width: 1001px) {
+  .cad-layout.cad-layout-inspector-collapsed { grid-template-columns: 225px minmax(0,1fr) 58px; }
+}
+@media (max-width: 1000px) and (min-width: 721px) {
+  .cad-layout.cad-layout-inspector-collapsed { grid-template-columns: minmax(0,1fr) 58px; }
+}
+@media (max-width: 720px) {
+  .cad-layout.cad-layout-inspector-collapsed { display: flex; flex-direction: column; }
+  .cad-sidebar-right-collapsed { min-height: 58px; }
+  .cad-inspector-rail {
+    flex-direction: row; width: 100%; justify-content: center;
+    padding: 7px 10px; gap: 9px;
+    overflow-x: auto;
+  }
+  .cad-inspector-rail button { flex: 0 0 38px; width: 38px; height: 38px; }
+  .cad-rail-divider { height: 25px; width: 1px; flex: 0 0 1px; margin: 0 3px; }
+  .cad-nav-widget {
+    width: 122px; height: 122px; right: 10px; bottom: 10px; border-radius: 17px;
+  }
+  .cad-nav-stage { top: 25px; left: 25px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cad-layout { transition: none; }
+  .cad-nav-widget * { transition: none !important; }
 }
