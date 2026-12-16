@@ -175,6 +175,10 @@ export class CadEngine {
       throw new Error('O modelo contém coordenadas inválidas.');
     }
     const center = bounds.getCenter(new THREE.Vector3());
+    const extent = Math.max(size.x, size.y, size.z, 1);
+    this.grid.scale.setScalar(extent / 120);
+    this.grid.position.z = -size.z / 2 - extent * 0.01;
+    this.axes.scale.setScalar(extent / 120);
     model.position.sub(center);
     this.scene.add(model);
     this.model = model;
@@ -200,6 +204,7 @@ export class CadEngine {
     this.perspective.position.copy(direction.clone().multiplyScalar(distance));
     this.orthographic.position.copy(direction.clone().multiplyScalar(distance));
     this.orthoSize = distance * 2 * Math.tan(fov / 2);
+    this.orthographic.zoom = 1;
     for (const cam of [this.perspective, this.orthographic]) {
       cam.near = Math.max(distance / 10000, 0.0001);
       cam.far = Math.max(distance * 400, 1000);
@@ -253,6 +258,7 @@ export class CadEngine {
     this.isDark = value === 'dark';
     this.scene.background.set(this.isDark ? 0x121d2b : 0xf0f4f9);
     this.grid.material.opacity = this.isDark ? 0.5 : 0.32;
+    if (this.edgesVisible) this.updateEdges();
   }
 
   setWireframe(value) {
@@ -342,7 +348,7 @@ export class CadEngine {
     );
     const caster = new THREE.Raycaster();
     caster.setFromCamera(point, this.camera);
-    const hits = caster.intersectObjects(this.parts.map((part) => part.object), false);
+    const hits = caster.intersectObjects(this.parts.filter((part) => part.object.visible).map((part) => part.object), false);
     if (!hits.length) {
       if (!this.measureMode) this.selectPart(null);
       return;
