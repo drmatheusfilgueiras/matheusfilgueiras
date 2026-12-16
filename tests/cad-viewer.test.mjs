@@ -401,3 +401,38 @@ test('gizmo shows numeric position rotation and scale readout against original t
   assert.match(engine, /this\.transformReadout\.hidden = true/);
   assert.match(css, /\.cad-transform-readout/);
 });
+
+test('advanced measuring modes keep per-measurement 3D annotations and can remove them individually', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  for (const kind of ['distance', 'angle', 'diameter', 'radius', 'thickness']) {
+    assert.match(engine, new RegExp("'" + kind + "'"));
+    assert.match(jsx, new RegExp('value="' + kind + '"'));
+  }
+  assert.match(engine, /setMeasureType\(type\)/);
+  assert.match(engine, /removeMeasurement\(id\)/);
+  assert.match(engine, /clearAllMeasurements\(\)/);
+  assert.match(engine, /positionMeasurementLabels\(\)/);
+  assert.match(engine, /this\.callbacks\.onMeasurementsChange/);
+  assert.match(engine, /THREE\.MathUtils\.radToDeg\(v1\.angleTo\(v2\)\)/);
+  assert.match(engine, /new THREE\.Raycaster\(position\.clone\(\)\.addScaledVector/);
+  assert.match(jsx, /Limpar todas as cotas/);
+  assert.match(jsx, /Apagar medição/);
+  assert.match(css, /\.cad-dimension-label/);
+});
+
+test('Vista expandida separates meshes temporarily and restores exact layout on reset', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  assert.match(engine, /setExplode\(amount\)/);
+  assert.match(engine, /this\.explodeOrigins\.set/);
+  assert.match(engine, /this\.explodeAmount = next/);
+  assert.match(engine, /if \(next === 0\) this\.explodeOrigins\.clear\(\)/);
+  assert.match(engine, /explodeOrigins: \[\.\.\.this\.explodeOrigins\]/);
+  assert.match(jsx, /Vista expandida/);
+  assert.match(jsx, /Restaurar montagem/);
+  assert.match(jsx, /changeExpandedView/);
+  assert.match(css, /\.cad-expanded-view/);
+});
