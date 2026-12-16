@@ -426,6 +426,7 @@ export default function CadViewerPage() {
             <span>ou clique para selecionar</span>
             <div className="cad-ext-pills"><span>STL</span><span>OBJ</span><span>PLY</span><span>STEP / STP</span></div>
             <small>STL, OBJ, PLY e STEP · Até 80 MB por arquivo</small>
+            <small>Coordenadas originais preservadas — ideal para modelos em oclusão.</small>
           </div>
           <button type="button" className="cad-demo-button" onClick={loadDemo} disabled={busyOrNotReady}>
             <Box size={15} /> Carregar modelo de exemplo
@@ -860,6 +861,7 @@ export default function CadViewerPage() {
               <li><strong>Cores:</strong> aplique uma cor personalizada ou uma cor rápida a todas as peças selecionadas.</li>
               <li><strong>Histórico:</strong> Ctrl+Z desfaz e Ctrl+Y refaz transformações, cores, opacidade, visibilidade e exclusões. Também há botões em Ferramentas.</li>
               <li><strong>Excluir:</strong> selecione uma ou mais peças e pressione Delete. A exclusão pode ser desfeita.</li>
+              <li><strong>Coordenadas originais:</strong> as peças mantêm a posição do arquivo, inclusive arcadas superior e inferior em oclusão quando exportadas no mesmo sistema de referência. Enquadrar move apenas a câmera.</li>
               <li><strong>Duplicar:</strong> clique no ícone de cópia ao lado de uma peça no explorador. A nova peça é independente e pode ser editada ou desfeita com Ctrl+Z.</li>
               <li><strong>Transformação:</strong> durante a movimentação, veja os valores numéricos ao lado do manipulador no objeto, comparados com a posição, rotação e escala originais.</li>
               <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
