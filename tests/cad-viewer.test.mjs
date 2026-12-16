@@ -373,3 +373,31 @@ test('section orientation freezes after first nonzero cut and unlocks when both 
   assert.match(engine, /basis: this\.sectionBasis \?/);
   assert.match(engine, /snapshot\.section\.basis/);
 });
+
+test('duplicate creates independent CAD mesh and is reversible through edit history', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  assert.match(engine, /duplicatePart\(id\)/);
+  assert.match(engine, /source\.object\.clone\(false\)/);
+  assert.match(engine, /source\.object\.geometry\.clone\(\)/);
+  assert.match(engine, /material\.clone\(\)/);
+  assert.match(engine, /this\.originalPartTransforms\.set\(newId/);
+  assert.match(engine, /this\.recordChange\(before\)/);
+  assert.match(engine, /knownPartIds/);
+  assert.match(jsx, /duplicatePart\(part\.id\)/);
+  assert.match(jsx, /<Copy size=\{15\}/);
+});
+
+test('gizmo shows numeric position rotation and scale readout against original transform', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const css = await read('src/pages/CadViewerPage.css');
+  assert.match(engine, /updateTransformReadout\(\)/);
+  assert.match(engine, /positionTransformReadout\(\)/);
+  assert.match(engine, /originalPartTransforms\.get/);
+  assert.match(engine, /Δ posição/);
+  assert.match(engine, /Δ rotação/);
+  assert.match(engine, /Escala  X /);
+  assert.match(engine, /this\.transformReadout\.textContent = caption/);
+  assert.match(engine, /this\.transformReadout\.hidden = true/);
+  assert.match(css, /\.cad-transform-readout/);
+});
