@@ -47,6 +47,9 @@ export class CadEngine {
     this.measurePoints = [];
     this.measureMode = false;
     this.measureType = 'distance';
+    this.analysisOverlay = null;
+    this.thicknessOverlay = null;
+    this.analysisGeneration = 0;
     this.measurements = [];
     this.nextMeasurementId = 1;
     this.explodeAmount = 0;
@@ -148,6 +151,7 @@ export class CadEngine {
       this.transformDragging = !!event.value;
       this.controls.enabled = !event.value;
       if (event.value) {
+        this.clearAnalysis();
         this.readoutActive = true;
         this.updateTransformReadout();
         this.dragBefore = this.captureState();
@@ -320,6 +324,7 @@ export class CadEngine {
   }
 
   clearModel() {
+    this.clearAnalysis();
     this.lightDirection = null;
     this.restoreSectionMaterials();
     this.sectionEnabled = false;
@@ -359,6 +364,7 @@ export class CadEngine {
   }
 
   addModel(model, name = 'Modelo') {
+    this.clearAnalysis();
     const meshes = [];
     model.traverse((object) => {
       if (object.isMesh && trianglesIn(object)) meshes.push(object);
@@ -500,6 +506,7 @@ export class CadEngine {
 
   restoreState(snapshot) {
     if (!snapshot || !this.model) return;
+    this.clearAnalysis();
     this.historySuspended = true;
     const restoreTransform = (object, data) => {
       if (!data) return;
@@ -579,6 +586,7 @@ export class CadEngine {
   }
 
   deleteSelected() {
+    this.clearAnalysis();
     if (!this.selectedIds.size) return false;
     const before = this.captureState();
     for (const part of this.parts) {
@@ -828,6 +836,7 @@ export class CadEngine {
   }
 
   duplicatePart(id) {
+    this.clearAnalysis();
     const source = this.parts.find((part) => part.id === String(id) && !part.deleted);
     if (!source) return null;
     const before = this.captureState();
@@ -890,6 +899,7 @@ export class CadEngine {
   }
 
   setPartColor(id, hex) {
+    this.clearAnalysis();
     const part = this.parts.find((item) => item.id === id);
     if (!part || !/^#[0-9a-f]{6}$/i.test(hex)) return;
     const before = this.captureState();
@@ -902,6 +912,7 @@ export class CadEngine {
   }
 
   setPartsColor(ids, hex) {
+    this.clearAnalysis();
     if (!Array.isArray(ids) || !/^#[0-9a-f]{6}$/i.test(hex)) return;
     const before = this.captureState();
     const selection = new Set(ids.map(String));
@@ -933,6 +944,7 @@ export class CadEngine {
   }
 
   setTransform(scope, id, kind, axis, value) {
+    this.clearAnalysis();
     const object = scope === 'all' ? this.model : this.layers.find((layer) => layer.id === id)?.group;
     if (!object || !['position', 'rotation', 'scale'].includes(kind) || ![0, 1, 2].includes(axis) || !Number.isFinite(value)) return null;
     const before = this.captureState();
@@ -965,6 +977,7 @@ export class CadEngine {
   }
 
   setLayerVisible(id, visible) {
+    this.clearAnalysis();
     const layer = this.layers.find((item) => item.id === id);
     if (!layer || layer.deleted) return;
     const before = this.captureState();
@@ -976,6 +989,7 @@ export class CadEngine {
   }
 
   removeLayer(id) {
+    this.clearAnalysis();
     const index = this.layers.findIndex((layer) => layer.id === id);
     if (index < 0) return this.modelInfo();
     const layer = this.layers[index];
@@ -1198,6 +1212,7 @@ export class CadEngine {
   }
 
   setPartVisible(id, visible) {
+    this.clearAnalysis();
     const part = this.parts.find((item) => item.id === id);
     if (part && !part.deleted) {
       const before = this.captureState();
@@ -1209,6 +1224,7 @@ export class CadEngine {
   }
 
   setExplode(amount) {
+    this.clearAnalysis();
     const next = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
     const before = this.captureState();
     if (next > 0 && this.explodeAmount === 0) {
@@ -1243,6 +1259,85 @@ export class CadEngine {
     this.renderer.shadowMap.needsUpdate = true;
     this.recordChange(before);
     this.callbacks.onTransformChange?.(this.modelInfo());
+  }
+
+  clearAnalysis() {
+    this.analysisGeneration++;
+    if (this.analysisOverlay) {
+      this.overlay.remove(this.analysisOverlay);
+      this.analysisOverlay.geometry.dispose();
+      this.analysisOverlay.material.dispose();
+      this.analysisOverlay = null;
+    }
+    if (this.thicknessOverlay) {
+      const { mesh, geometry, material } = this.thicknessOverlay;
+      const currentGeometry = mesh.geometry;
+      const currentMaterials = materialsOf(mesh);
+      // Restore the original mesh and retain user-selected colors.
+      mesh.geometry = geometry;
+      mesh.material = material;
+      if (this.sectionEnabled) {
+        for (const item of currentMaterials) this.sectionMaterials.delete(item);
+      }
+      if (currentGeometry !== geometry) currentGeometry.dispose();
+      for (const item of currentMaterials) {
+        if (!materialsOf(mesh).includes(item)) item.dispose();
+      }
+      this.thicknessOverlay = null;
+      this.selectParts([...this.selectedIds]);
+    }
+    this.callbacks.onAnalysisReset?.();
+  }
+
+  async detectInterferenceForParts(idA, idB) {
+    this.clearAnalysis();
+    const a = this.parts.find((part) => part.id === String(idA) && !part.deleted && part.object.visible);
+    const b = this.parts.find((part) => part.id === String(idB) && !part.deleted && part.object.visible);
+    if (!a || !b || a === b) throw Error('Selecione duas peças visíveis e diferentes.');
+    const generation = this.analysisGeneration;
+    const { detectInterference } = await import('./cadAnalysis.js');
+    if (this.disposed || generation !== this.analysisGeneration) return null;
+    const result = detectInterference(a.object, b.object);
+    if (result.points.length) {
+      const geometry = new THREE.BufferGeometry().setFromPoints(result.points);
+      const points = new THREE.Points(geometry, new THREE.PointsMaterial({
+        color: 0xff394d, size: 7, sizeAttenuation: false,
+        transparent: true, opacity: 0.95, depthTest: false, depthWrite: false,
+      }));
+      points.renderOrder = 5;
+      points.raycast = () => {};
+      this.overlay.add(points);
+      this.analysisOverlay = points;
+    }
+    return {
+      count: result.count, tested: result.tested,
+      boundsOverlap: result.boundsOverlap, approximation: true,
+    };
+  }
+
+  async showThicknessMap(id) {
+    this.clearAnalysis();
+    const part = this.parts.find((item) => item.id === String(id) && !item.deleted && item.object.visible);
+    if (!part) throw Error('Selecione uma peça visível para analisar.');
+    const generation = this.analysisGeneration;
+    const { analyzeThickness } = await import('./cadAnalysis.js');
+    if (this.disposed || generation !== this.analysisGeneration) return null;
+    // Remove selection tint before preserving the original material.
+    this.selectParts([]);
+    const result = analyzeThickness(part.object);
+    const mesh = part.object;
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, side: THREE.DoubleSide,
+      roughness: 0.75, metalness: 0, flatShading: false,
+      clippingPlanes: this.sectionEnabled ? this.sectionPlanes : [],
+    });
+    this.thicknessOverlay = { mesh, geometry: mesh.geometry, material: mesh.material };
+    mesh.geometry = result.geometry;
+    mesh.material = material;
+    return {
+      min: result.min, max: result.max, readings: result.readings,
+      total: result.total, approximation: true,
+    };
   }
 
   setMeasureType(type) {
