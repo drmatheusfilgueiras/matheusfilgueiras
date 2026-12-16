@@ -320,6 +320,7 @@ export class CadEngine {
   }
 
   clearModel() {
+    this.lightDirection = null;
     this.restoreSectionMaterials();
     this.sectionEnabled = false;
     this.sectionCuts = { left: 0, bottom: 0 };
