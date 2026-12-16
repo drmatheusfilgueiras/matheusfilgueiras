@@ -1,6 +1,6 @@
 # Visualizador 3D — matheusfilgueiras.com/visualizador3d
 
-Ferramenta CAD somente leitura integrada ao portfólio React/Vite.
+Ferramenta de visualização e montagem de modelos CAD integrada ao portfólio React/Vite. As transformações ocorrem no navegador e não modificam os arquivos originais.
 
 ## Formatos e arquitetura
 
@@ -13,7 +13,10 @@ O módulo STEP é solicitado somente quando necessário. Não há conversão por
 
 ## Funcionalidades
 
-- Seleção/arrastar arquivo, modelo de exemplo e limite de 80 MB.
+- Seleção múltipla ou arrastar vários arquivos, modelo de exemplo e limite de 80 MB por arquivo.
+- Sobreposição de arquivos em camadas independentes, cada uma com seleção, visibilidade, remoção e controle deslizante de transparência (0–100%).
+- Edição visual não destrutiva de posição (X/Y/Z), orientação em graus (X/Y/Z) e escala (X/Y/Z), por camada ou em conjunto.
+- Alinhamento inicial pelo centro geométrico de cada arquivo, mantendo a geometria original e permitindo ajustes relativos.
 - Rotação, zoom, panorâmica, enquadramento e modos perspectiva/ortográfico.
 - Vistas isométrica, frente, trás, topo, base, esquerda e direita.
 - Grade, eixos, arestas, malha de arame e fundos claro/escuro.
@@ -25,7 +28,7 @@ O módulo STEP é solicitado somente quando necessário. Não há conversão por
 
 ## Limitações
 
-- STEP é triangulado somente para visualização, sem edição paramétrica ou medição exata sobre B-Rep.
+- STEP é triangulado somente para visualização, sem edição paramétrica ou medição exata sobre B-Rep. As transformações não são exportadas para um arquivo CAD.
 - STL e OBJ não definem unidade física. As dimensões são os valores numéricos do arquivo; a unidade escolhida apenas rotula os valores.
 - A ferramenta de medição informa distância euclidiana entre pontos na malha, não metrologia certificada.
 - Importações grandes podem consumir muita memória. Arquivos acima de 80 MB são rejeitados.
