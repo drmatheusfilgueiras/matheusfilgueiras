@@ -596,7 +596,7 @@ export class CadEngine {
   setWireframe(value) {
     this.wireframe = !!value;
     this.parts.forEach(({ object }) => materialsOf(object).forEach((mat) => {
-      mat.wireframe = this.wireframe;
+      mat.wireframe = this.wireframe && !this.selectedIds.has(object.userData.cadPartId);
     }));
     this.renderer.shadowMap.needsUpdate = true;
   }
@@ -614,10 +614,15 @@ export class CadEngine {
         disposeMesh(previous);
         object.userData.cadEdges = null;
       }
-      if (this.edgesVisible) {
+      // Never draw triangle/inner-surface edges over a selected prosthetic part.
+      // Depth-tested edges are reserved for unselected meshes and only when explicitly enabled.
+      if (this.edgesVisible && !this.selectedIds.has(object.userData.cadPartId)) {
         const edges = new THREE.LineSegments(
           new THREE.EdgesGeometry(object.geometry, 28),
-          new THREE.LineBasicMaterial({ color: this.isDark ? 0x0a1627 : 0x26394d, transparent: true, opacity: 0.75 }),
+          new THREE.LineBasicMaterial({
+            color: this.isDark ? 0x0a1627 : 0x26394d,
+            transparent: true, opacity: 0.65, depthTest: true, depthWrite: false,
+          }),
         );
         edges.raycast = () => {};
         object.add(edges);
@@ -660,6 +665,8 @@ export class CadEngine {
           material.emissiveIntensity = original.intensity;
           delete material.userData.cadSelectionEmissive;
         }
+        // Wireframe lines must never appear on the active selection.
+        material.wireframe = this.wireframe;
       });
     }
     const chosen = this.parts.filter((part) => this.selectedIds.has(part.id));
@@ -672,8 +679,12 @@ export class CadEngine {
         };
         material.emissive.setHex(0x1c78bd);
         material.emissiveIntensity = 0.22;
+        material.wireframe = false;
       });
     });
+    // Refresh optional edge helpers AFTER selection changes; this disposes stale
+    // helpers from previously selected parts as well.
+    this.updateEdges();
     this.selected = chosen.length === 1 ? chosen[0].object : null;
     if (chosen.length > 1) {
       const bounds = new THREE.Box3();
