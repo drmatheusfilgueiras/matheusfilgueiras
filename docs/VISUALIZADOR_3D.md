@@ -76,3 +76,10 @@ Segure **Shift enquanto arrasta** as alças 3D para ativar incrementos precisos:
 No explorador esquerdo, o botão **Duplicar** de cada peça cria uma nova peça na mesma camada, renomeada com **(cópia)** e levemente deslocada para facilitar sua seleção. Sua geometria e materiais são clonados, permitindo transformações e cores independentes. O procedimento integra o histórico Ctrl+Z/Ctrl+Y.
 
 Enquanto o manipulador 3D é arrastado, surge uma etiqueta próxima ao próprio gizmo, com valores em português: **Δ posição** por eixo, **Δ rotação** em graus por eixo e **escala** em porcentagem comparada ao estado original da peça. Para múltiplas peças, a etiqueta informa a mudança da operação coletiva atual. Os valores de posição são unidades da geometria (mm somente quando essa unidade é conhecida/assumida), e não alteram a precisão do modelo. A etiqueta some ao encerrar o arraste.
+
+
+## Medições avançadas e Vista expandida (painel direito)
+
+- **Medições avançadas**: selecione Distância (dois pontos), Ângulo (três pontos, segundo ponto no vértice), Diâmetro (distância entre dois pontos escolhidos como extremidades), Raio (metade dessa distância) ou Espessura pontual (raio projetado da superfície em direção ao interior, até a primeira interseção com a mesma malha fechada). Diâmetro e raio **não** constituem ajuste automático de cilindros/círculos; são estimativas baseadas nos pontos indicados. Espessura não equivale a um mapa de espessura mínima e pode falhar em malhas abertas, com normais inconsistentes ou sobrepostas.
+- Cada medida concluída mantém marcadores, linha e etiqueta numérica no canvas. O painel direito lista as medições e oferece remoção individual ou limpeza total. A geometria e os arquivos originais permanecem intocados.
+- **Vista expandida**: controla a separação temporária dos componentes do conjunto por um slider de 0% a 100%. Os deslocamentos são calculados a partir das posições iniciais da sessão de expansão e aplicados aos pivôs individuais. **Restaurar montagem** (0%) devolve a disposição anterior à expansão sem alterar o arquivo fonte. O progresso integra Ctrl+Z/Ctrl+Y; um arraste do slider é registrado como uma operação.
