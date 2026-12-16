@@ -38,6 +38,7 @@ export default function CadViewerPage() {
   const [measurements, setMeasurements] = useState([]);
   const [expandedView, setExpandedView] = useState(0);
   const [unit, setUnit] = useState('mm');
+  const measurementUnitRef = useRef('mm');
   const [projection, setProjection] = useState('perspective');
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [grid, setGrid] = useState(true);
@@ -46,6 +47,7 @@ export default function CadViewerPage() {
   const [wireframe, setWireframe] = useState(false);
   const [background, setBackground] = useState('dark');
   const [showHelp, setShowHelp] = useState(false);
+  measurementUnitRef.current = STEP_EXTENSIONS.includes(format) ? 'mm' : unit;
   const [transformScope, setTransformScope] = useState(null);
   const PALETTE = ['#d7e4f2', '#f1f5f9', '#f2c6b8', '#e7a6b8', '#e7d494', '#a7c9bc', '#93bde5', '#6f7e96'];
   const [transformMode, setTransformMode] = useState(null);
@@ -77,6 +79,7 @@ export default function CadViewerPage() {
           onHistoryChange: (next) => { if (!cancelled) setHistory(next); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onMeasurementsChange: (items) => { if (!cancelled) setMeasurements(items); },
+          getMeasurementUnit: () => measurementUnitRef.current,
           onOrientation: (matrix) => {
             if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
           },
