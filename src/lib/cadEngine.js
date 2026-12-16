@@ -32,6 +32,9 @@ export class CadEngine {
     this.isDark = true;
     this.model = null;
     this.parts = [];
+    this.layers = [];
+    this.nextPartId = 1;
+    this.nextLayerId = 1;
     this.selected = null;
     this.markers = [];
     this.measurePoints = [];
@@ -216,59 +219,110 @@ export class CadEngine {
     if (this.model) {
       this.scene.remove(this.model);
       disposeMesh(this.model);
-      this.model = null;
     }
+    this.model = null;
+    this.layers = [];
     this.parts = [];
+    this.nextPartId = 1;
+    this.nextLayerId = 1;
     this.shadowFloor.visible = false;
     this.renderer.shadowMap.needsUpdate = true;
   }
 
   loadModel(model) {
     this.clearModel();
-    const parts = [];
+    return this.addModel(model, 'Modelo');
+  }
+
+  addModel(model, name = 'Modelo') {
+    const meshes = [];
     model.traverse((object) => {
-      if (!object.isMesh) return;
-      const count = trianglesIn(object);
-      if (!count) return;
-      const id = String(parts.length + 1);
-      object.userData.cadPartId = id;
-      object.name = object.name || 'Peça ' + id;
-      object.visible = true;
-      object.castShadow = true;
-      object.receiveShadow = true;
-      parts.push({ id, name: object.name, triangles: count, object });
-      materialsOf(object).forEach((material) => {
-        material.wireframe = this.wireframe;
-        material.side = THREE.DoubleSide;
-      });
+      if (object.isMesh && trianglesIn(object)) meshes.push(object);
     });
-    if (!parts.length) {
+    if (!meshes.length) {
       disposeMesh(model);
       throw new Error('O arquivo não contém superfícies trianguladas que possam ser exibidas.');
     }
     const bounds = new THREE.Box3().setFromObject(model);
-    if (bounds.isEmpty()) {
-      disposeMesh(model);
-      throw new Error('Não foi possível determinar os limites geométricos do modelo.');
-    }
     const size = bounds.getSize(new THREE.Vector3());
-    if (![size.x, size.y, size.z].every(Number.isFinite)) {
+    if (bounds.isEmpty() || ![size.x, size.y, size.z].every(Number.isFinite)) {
       disposeMesh(model);
       throw new Error('O modelo contém coordenadas inválidas.');
     }
+    const layerId = String(this.nextLayerId++);
+    const layerGroup = new THREE.Group();
+    layerGroup.name = name;
+    // Each import retains its source geometry. Its own center is aligned with the
+    // common workspace origin, enabling meaningful overlay and independent motion.
+    model.position.sub(bounds.getCenter(new THREE.Vector3()));
+    layerGroup.add(model);
+    if (!this.model) {
+      this.model = new THREE.Group();
+      this.scene.add(this.model);
+    }
+    const layerParts = meshes.map((object) => {
+      const id = String(this.nextPartId++);
+      object.userData.cadPartId = id;
+      object.name = object.name || 'Peça ' + id;
+      object.castShadow = true;
+      object.receiveShadow = true;
+      materialsOf(object).forEach((material, index) => {
+        // Clone so opacity, selection and wireframe never affect another layer.
+        const copy = material.clone();
+        copy.side = THREE.DoubleSide;
+        copy.wireframe = this.wireframe;
+        if (Array.isArray(object.material)) object.material[index] = copy;
+        else object.material = copy;
+        material.dispose();
+      });
+      const part = { id, layerId, name: object.name, triangles: trianglesIn(object), object };
+      this.parts.push(part);
+      return part;
+    });
+    const layer = { id: layerId, name, group: layerGroup, opacity: 100, visible: true, parts: layerParts };
+    this.layers.push(layer);
+    this.model.add(layerGroup);
+    this.updateEdges();
+    this.refreshBounds();
+    this.fit();
+    return this.modelInfo();
+  }
+
+  modelInfo() {
+    const bounds = new THREE.Box3();
+    for (const layer of this.layers) if (layer.visible) bounds.expandByObject(layer.group);
+    const size = bounds.isEmpty() ? new THREE.Vector3() : bounds.getSize(new THREE.Vector3());
+    return {
+      dimensions: size.toArray(),
+      triangles: this.parts.reduce((sum, part) => sum + part.triangles, 0),
+      parts: this.parts.map(({ id, layerId, name, triangles, object }) =>
+        ({ id, layerId, name, triangles, visible: object.visible })),
+      layers: this.layers.map(({ id, name, opacity, visible, parts }) =>
+        ({ id, name, opacity, visible, partIds: parts.map((part) => part.id) })),
+    };
+  }
+
+  refreshBounds() {
+    if (!this.model) return;
+    const bounds = new THREE.Box3();
+    for (const layer of this.layers) if (layer.visible) bounds.expandByObject(layer.group);
+    if (bounds.isEmpty()) {
+      this.shadowFloor.visible = false;
+      return;
+    }
+    const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
     const extent = Math.max(size.x, size.y, size.z, 1);
+    this.radius = Math.max(size.length() / 2, 0.01);
     this.grid.scale.setScalar(extent / 120);
-    this.grid.position.z = -size.z / 2 - extent * 0.01;
+    this.grid.position.z = bounds.min.z - extent * 0.01;
     this.axes.scale.setScalar(extent / 120);
-
     this.shadowFloor.scale.set(extent * 2.5, extent * 2.5, 1);
-    this.shadowFloor.position.set(0, 0, -size.z / 2 - extent * 0.004);
-    this.shadowFloor.visible = true;
-
-    // Fit the directional shadow camera to the imported model, not a fixed-sized box.
+    this.shadowFloor.position.set(center.x, center.y, bounds.min.z - extent * 0.004);
+    this.shadowFloor.visible = this.layers.some((layer) => layer.visible && layer.opacity === 100);
     const lightDistance = extent * 3.5;
-    this.keyLight.position.set(extent * 1.35, -extent * 1.5, lightDistance);
+    this.keyLight.position.set(center.x + extent * 1.35, center.y - extent * 1.5, center.z + lightDistance);
+    this.keyLight.target.position.copy(center);
     const shadowCamera = this.keyLight.shadow.camera;
     const halfSpan = extent * 1.7;
     shadowCamera.left = -halfSpan;
@@ -280,18 +334,68 @@ export class CadEngine {
     shadowCamera.updateProjectionMatrix();
     this.keyLight.shadow.normalBias = extent * 0.00045;
     this.renderer.shadowMap.needsUpdate = true;
-    model.position.sub(center);
-    this.scene.add(model);
-    this.model = model;
-    this.parts = parts;
-    this.radius = Math.max(size.length() / 2, 0.01);
-    this.updateEdges();
-    this.fit();
+  }
+
+  getTransform(scope, id) {
+    const object = scope === 'all' ? this.model : this.layers.find((layer) => layer.id === id)?.group;
+    if (!object) return null;
     return {
-      dimensions: [size.x, size.y, size.z],
-      triangles: parts.reduce((sum, item) => sum + item.triangles, 0),
-      parts: parts.map(({ id, name, triangles }) => ({ id, name, triangles, visible: true })),
+      position: object.position.toArray(),
+      rotation: [object.rotation.x, object.rotation.y, object.rotation.z].map((angle) => angle * 180 / Math.PI),
+      scale: object.scale.toArray(),
     };
+  }
+
+  setTransform(scope, id, kind, axis, value) {
+    const object = scope === 'all' ? this.model : this.layers.find((layer) => layer.id === id)?.group;
+    if (!object || !['position', 'rotation', 'scale'].includes(kind) || ![0, 1, 2].includes(axis) || !Number.isFinite(value)) return null;
+    if (kind === 'rotation') object.rotation.setComponent(axis, value * Math.PI / 180);
+    else if (kind === 'scale') {
+      if (value <= 0 || value > 10000) return null;
+      object.scale.setComponent(axis, value);
+    } else object.position.setComponent(axis, value);
+    object.updateMatrixWorld(true);
+    this.clearMeasurement();
+    this.refreshBounds();
+    return this.getTransform(scope, id);
+  }
+
+  setLayerOpacity(id, opacity) {
+    const layer = this.layers.find((item) => item.id === id);
+    if (!layer) return;
+    layer.opacity = Math.max(0, Math.min(100, Number(opacity)));
+    layer.parts.forEach(({ object }) => materialsOf(object).forEach((material) => {
+      material.transparent = layer.opacity < 100;
+      material.opacity = layer.opacity / 100;
+      material.depthWrite = layer.opacity === 100;
+      material.needsUpdate = true;
+      object.castShadow = layer.opacity === 100;
+    }));
+    this.refreshBounds();
+  }
+
+  setLayerVisible(id, visible) {
+    const layer = this.layers.find((item) => item.id === id);
+    if (!layer) return;
+    layer.visible = !!visible;
+    layer.group.visible = !!visible;
+    if (!visible && this.selected && layer.parts.some((item) => item.object === this.selected)) this.selectPart(null);
+    this.refreshBounds();
+  }
+
+  removeLayer(id) {
+    const index = this.layers.findIndex((layer) => layer.id === id);
+    if (index < 0) return this.modelInfo();
+    const layer = this.layers[index];
+    if (this.selected && layer.parts.some((part) => part.object === this.selected)) this.selectPart(null);
+    this.clearMeasurement();
+    this.model.remove(layer.group);
+    disposeMesh(layer.group);
+    this.layers.splice(index, 1);
+    this.parts = this.parts.filter((part) => part.layerId !== id);
+    if (!this.layers.length) this.clearModel();
+    else this.refreshBounds();
+    return this.model ? this.modelInfo() : null;
   }
 
   fit() {
@@ -300,7 +404,7 @@ export class CadEngine {
     const fov = this.perspective.fov * Math.PI / 180;
     const distance = Math.max(this.radius / Math.sin(fov / 2) * 1.28, 1);
     this.baseDistance = distance;
-    const target = new THREE.Vector3(0, 0, 0);
+    const target = new THREE.Box3().setFromObject(this.model).getCenter(new THREE.Vector3());
     const direction = this.camera.position.clone().sub(this.controls.target).normalize();
     if (direction.lengthSq() === 0) direction.set(1, -1, 0.8).normalize();
     this.perspective.position.copy(direction.clone().multiplyScalar(distance));
@@ -449,7 +553,7 @@ export class CadEngine {
     );
     const caster = new THREE.Raycaster();
     caster.setFromCamera(point, this.camera);
-    const hits = caster.intersectObjects(this.parts.filter((part) => part.object.visible).map((part) => part.object), false);
+    const hits = caster.intersectObjects(this.parts.filter((part) => part.object.visible && this.layers.find((layer) => layer.id === part.layerId)?.visible).map((part) => part.object), false);
     if (!hits.length) {
       if (!this.measureMode) this.selectPart(null);
       return;
