@@ -89,7 +89,9 @@ test('OpenCascade WebAssembly really converts a STEP cube into triangulated geom
     angularDeflection: 0.35,
   });
   assert.equal(result.success, true, 'STEP must be parsed successfully');
+  console.log('STEP_DIAGNOSTIC', JSON.stringify({ root: result.root, meshCount: result.meshes?.length, meshes: result.meshes?.slice(0, 3).map((m) => ({ name: m.name, p: m.attributes?.position?.array?.length, n: m.attributes?.normal?.array?.length, i: m.index?.array?.length, idxSample: m.index?.array?.slice(0, 9), positionSample: m.attributes?.position?.array?.slice(0, 12), faceCount: m.brep_faces?.length })) }));
   const model = createStepModel(result);
+  console.log('CAD_GEOMETRY_TRIANGLES', countTriangles(model));
   assert.ok(countTriangles(model) >= 12, 'STEP cube should contain triangles');
   const dimensions = new Box3().setFromObject(model).getSize(new Vector3());
   assert.ok(Math.abs(dimensions.x - 300) < 1);
