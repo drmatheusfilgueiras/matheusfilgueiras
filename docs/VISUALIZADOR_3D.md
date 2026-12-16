@@ -112,3 +112,10 @@ Cada camada importada preserva as posições e transformações de seu arquivo, 
 - O importador PLY utiliza acabamento fosco (metalness 0, roughness 0,88) para reduzir reflexos excessivos durante a inspeção de superfícies dentárias.
 - Se o arquivo não possui normais, vértices da mesma posição recebem normais médias a partir de triângulos adjacentes, reduzindo marcas artificiais entre faces em escaneamentos não indexados. A geometria de origem, topologia e cores por vértice permanecem iguais; a alteração é somente de iluminação/sombreamento.
 - Se o arquivo já fornece normais, o visualizador as respeita; modelos acima do limite de suavização mantêm a alternativa convencional para evitar alocação excessiva. O ajuste não inventa detalhes ausentes nem aumenta a resolução real da malha.
+
+
+## Padronização das ferramentas no painel direito
+
+As ferramentas agora utilizam um único padrão visual: ícones/botões organizados em uma grade compacta no início da barra de Propriedades. **Informações, Medir, Vista expandida, Recorte, Posição, Orientação, Escala, Cores, Interferências, Espessura e Exibição** abrem seus controles em **uma área contextual única logo abaixo da grade**. Selecionar outra ferramenta substitui os detalhes anteriores; clicar no botão ativo ou no X recolhe o painel. Desfazer, Refazer, Enquadrar, Isométrica e Capturar continuam sendo ações instantâneas. O painel recolhido à direita preserva atalhos compactos para abrir Informações, Medir e Exibição.
+
+A troca de ferramenta desativa os manipuladores de transformação e o modo de clique para medições quando não são mais necessários. As operações não destrutivas já realizadas — como recortes, separação de peças e mapas de análise — mantêm seus estados próprios, independentemente de qual painel está aberto. Todas as opções passam a compartilhar margens, tipografia, cores e botões de ação, evitando controles abertos simultaneamente em seções desconexas.
