@@ -215,7 +215,7 @@ test('CAD assembly exposes independent layers, opacity and transforms', async ()
   assert.match(jsx, /multiple/);
   assert.match(jsx, /cad-layer-opacity/);
   assert.match(jsx, /TRANSFORMAR OBJETOS/);
-  assert.match(jsx, /SELEÇÃO ATUAL/);
+  assert.doesNotMatch(jsx, /SELEÇÃO ATUAL/);
   assert.doesNotMatch(jsx, /Visualização somente leitura/);
   assert.doesNotMatch(jsx, /> Processamento local</);
 });
@@ -251,7 +251,7 @@ test('click-selected mesh can be individually colored and transformed', async ()
   assert.match(jsx, /cad-color-palette/);
   assert.match(jsx, /selected\.some\(\(part\) => part\.id === id\)/);
   assert.match(jsx, /SELEÇÃO ATUAL/);
-  assert.match(css, /\.cad-selection-target/);
+  assert.doesNotMatch(jsx, /cad-selection-target/);
   assert.match(css, /\.cad-color-palette/);
 });
 
@@ -267,4 +267,6 @@ test('Shift-click selection is additive and applies color and transformations to
   assert.match(jsx, /selected\.forEach\(\(part\) => engine\.setPartColor\(part\.id, hex\)\)/);
   assert.match(jsx, /Shift \+ clique/);
   assert.doesNotMatch(jsx, /<select id="cad-transform-target"/);
+  assert.doesNotMatch(jsx, /cad-sidebar-shortcuts/);
+  assert.match(jsx, /cad-inspector-help/);
 });
