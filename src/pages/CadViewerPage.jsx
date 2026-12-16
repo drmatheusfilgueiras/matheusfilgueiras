@@ -4,7 +4,7 @@ import {
   ArrowLeft, Box, Check, ChevronDown, CircleHelp, Crosshair, Download,
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
-  Copy, Expand, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
+  Copy, Expand, Palette, ScanSearch, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -41,6 +41,7 @@ export default function CadViewerPage() {
   const measurementUnitRef = useRef('mm');
   const [projection, setProjection] = useState('perspective');
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [activeInspectorTool, setActiveInspectorTool] = useState('info');
   const [grid, setGrid] = useState(true);
   const [axes, setAxes] = useState(true);
   const [edges, setEdges] = useState(false);
@@ -223,6 +224,29 @@ export default function CadViewerPage() {
     setMeasureMode(value);
     setMeasurement(null);
     if (value) setTransformMode(null);
+  };
+  const openInspectorTool = (tool) => {
+    const next = activeInspectorTool === tool ? null : tool;
+    setActiveInspectorTool(next);
+    if (next !== 'measure' && measureMode) changeMeasure(false);
+    if (!['translate', 'rotate', 'scale'].includes(next) && transformMode) {
+      viewerRef.current?.setTransformMode(null);
+      setTransformMode(null);
+    }
+    if (next === 'measure' && !measureMode) changeMeasure(true);
+    if (['translate', 'rotate', 'scale'].includes(next)) {
+      if (measureMode) changeMeasure(false);
+      viewerRef.current?.setTransformMode(next);
+      setTransformMode(next);
+    }
+    if (next === 'section' && !sectionMode) {
+      viewerRef.current?.setSectionEnabled(true);
+      setSectionMode(true);
+    }
+    if (next === 'collision' || next === 'thickness') {
+      if (analysisMode !== next) clearAnalysis();
+      setAnalysisMode(next);
+    }
   };
   const changeMeasureType = (type) => {
     viewerRef.current?.setMeasureType(type);
@@ -581,26 +605,53 @@ export default function CadViewerPage() {
                 <button type="button" className="cad-inspector-collapse" aria-label="Recolher painel de propriedades" title="Recolher para a direita" onClick={() => setInspectorCollapsed(true)}><PanelRightClose size={19}/></button>
               </div>
               <div className="cad-inspector-tools">
-                <div className="cad-property-label">FERRAMENTAS</div>
+                <span className="cad-property-label">FERRAMENTAS</span>
                 <div className="cad-inspector-tool-grid">
-                  <button type="button" onClick={() => viewerRef.current?.undo()} disabled={!hasModel || !history.undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer alteração"><Undo2 size={17}/><span>Desfazer</span></button>
-                  <button type="button" onClick={() => viewerRef.current?.redo()} disabled={!hasModel || !history.redo} title="Refazer (Ctrl+Y)" aria-label="Refazer alteração"><Redo2 size={17}/><span>Refazer</span></button>
+                  <button type="button" onClick={() => viewerRef.current?.undo()} disabled={!hasModel || !history.undo} title="Desfazer (Ctrl+Z)"><Undo2 size={17}/><span>Desfazer</span></button>
+                  <button type="button" onClick={() => viewerRef.current?.redo()} disabled={!hasModel || !history.redo} title="Refazer (Ctrl+Y)"><Redo2 size={17}/><span>Refazer</span></button>
                   <button type="button" onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar (F)"><Focus size={17}/><span>Enquadrar</span></button>
-                  <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Vista isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
-                  <button type="button" onClick={() => changeMeasure(!measureMode)} disabled={!hasModel} className={measureMode ? 'cad-tool-active' : ''} aria-pressed={measureMode} title="Medições avançadas"><Ruler size={17}/><span>Medir</span></button>
-                  <button type="button" onClick={() => setExpandedView((amount) => { const next = amount ? 0 : 35; viewerRef.current?.setExplode(next); return next; })}
-                    disabled={!hasModel || model.parts.length < 2} className={expandedView ? 'cad-tool-active' : ''} aria-pressed={expandedView > 0}
-                    title="Separar temporariamente os componentes"><Expand size={17}/><span>Vista expandida</span></button>
-                  <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Salvar captura PNG"><Download size={17}/><span>Capturar</span></button>
-                  <button type="button" onClick={toggleSection} disabled={!hasModel}
-                    className={sectionMode ? 'cad-tool-active' : ''} aria-pressed={sectionMode}
-                    title="Inspecionar o interior sem modificar a geometria"><Scissors size={17}/><span>Recorte</span></button>
+                  <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
+                  {[
+                    ['info', 'Informações', FileBox, true],
+                    ['measure', 'Medir', Ruler, hasModel],
+                    ['expanded', 'Vista expandida', Expand, hasModel && model.parts.length > 1],
+                    ['section', 'Recorte', Scissors, hasModel],
+                    ['translate', 'Posição', Move3D, !!selected?.length],
+                    ['rotate', 'Orientação', Rotate3D, !!selected?.length],
+                    ['scale', 'Escala', Maximize2, !!selected?.length],
+                    ['color', 'Cores', Palette, !!selected?.length],
+                    ['collision', 'Interferências', ScanSearch, analysisParts.length > 1],
+                    ['thickness', 'Espessura', Layers3, hasModel],
+                    ['display', 'Exibição', Monitor, true],
+                  ].map(([tool, name, Icon, enabled]) => (
+                    <button type="button" key={tool}
+                      className={activeInspectorTool === tool ? 'cad-tool-active' : ''}
+                      aria-pressed={activeInspectorTool === tool} aria-expanded={activeInspectorTool === tool}
+                      aria-controls="cad-active-tool-panel"
+                      title={name} disabled={!enabled || analysisBusy}
+                      onClick={() => openInspectorTool(tool)}>
+                      <Icon size={17}/><span>{name}</span>
+                    </button>
+                  ))}
+                  <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Capturar PNG"><Download size={17}/><span>Capturar</span></button>
                 </div>
               </div>
-          {!hasModel ? (
-            <div className="cad-panel-empty cad-inspector-empty">Abra um modelo para visualizar as suas dimensões e propriedades geométricas.</div>
-          ) : (
-            <div className="cad-properties">
+          <div id="cad-active-tool-panel" className="cad-active-tool-panel">
+            {activeInspectorTool && (<>
+              <div className="cad-active-tool-heading">
+                <strong>{({
+                  info: 'Informações do modelo', measure: 'Medições avançadas',
+                  expanded: 'Vista expandida', section: 'Recorte',
+                  translate: 'Posição', rotate: 'Orientação', scale: 'Escala',
+                  color: 'Cores do objeto', collision: 'Detector de interferências',
+                  thickness: 'Mapa de espessura', display: 'Exibição',
+                })[activeInspectorTool]}</strong>
+                <button type="button" aria-label="Fechar ferramenta" title="Fechar ferramenta"
+                  onClick={() => openInspectorTool(activeInspectorTool)}><X size={16}/></button>
+              </div>
+              {activeInspectorTool === 'info' && (
+                <div className="cad-properties">
+                  {!hasModel ? <p className="cad-unit-note">Abra um arquivo para consultar as dimensões.</p> : (<>
               <div className="cad-metric-heading">
                 <span className="cad-property-label">DIMENSÕES DO CONJUNTO</span>
                 {!isStep && <select aria-label="Unidade assumida do modelo" value={unit} onChange={(event) => setUnit(event.target.value)}>
@@ -613,16 +664,25 @@ export default function CadViewerPage() {
                 ))}
               </div>
               <p className="cad-unit-note">{isStep ? 'O arquivo STEP é convertido para milímetros.' : 'STL, OBJ e PLY não definem unidade física. A unidade selecionada é interpretativa; a geometria não é redimensionada.'}</p>
-              {sectionMode && (
-                <div className="cad-section-properties">
-                  <span className="cad-property-label">RECORTE ATIVO</span>
-                  <p className="cad-unit-note">Deslize a barra inferior para recortar da esquerda para a direita e a barra direita para recortar de baixo para cima. O recorte acompanha a câmera e não modifica o arquivo.</p>
-                  <button type="button" onClick={resetSection} className="cad-section-reset">Restaurar recorte</button>
+
+                  </>)}
                 </div>
               )}
-              <div className="cad-transform-panel">
-                <span className="cad-property-label">TRANSFORMAR OBJETOS</span>
-                <div className="cad-color-editor">
+              {hasModel && activeInspectorTool === 'section' && (
+                <div className="cad-properties cad-tool-details">
+                  <div className="cad-section-properties">
+                    <p className="cad-unit-note">O recorte mantém sua orientação mesmo depois de girar a câmera.</p>
+                    <button type="button" className="cad-section-reset" onClick={() => {
+                      const next = !sectionMode;
+                      viewerRef.current?.setSectionEnabled(next);
+                      setSectionMode(next);
+                    }}>{sectionMode ? 'Desativar recorte' : 'Ativar recorte'}</button>
+                    {sectionMode && <button type="button" className="cad-section-reset" onClick={resetSection}>Restaurar recorte</button>}
+                  </div>
+                </div>
+              )}
+              {hasModel && activeInspectorTool === 'color' && (
+                <div className="cad-properties cad-tool-details">                <div className="cad-color-editor">
                   <span className="cad-property-label">COR DO OBJETO</span>
                   <div className="cad-color-choice">
                     <label className="cad-color-input" title="Escolher uma cor personalizada">
@@ -643,18 +703,11 @@ export default function CadViewerPage() {
                   </div>
                   <small>A cor será aplicada às peças selecionadas, sem alterar os arquivos originais.</small>
                 </div>
-                <div className="cad-transform-actions" role="group" aria-label="Ferramentas de transformação">
-                  <button type="button" className={transformMode === 'translate' ? 'cad-transform-active' : ''} aria-pressed={transformMode === 'translate'} disabled={!selected?.length} onClick={() => changeTransformMode('translate')} title="Mover com o mouse">
-                    <Move3D size={19}/><span>Posição</span>
-                  </button>
-                  <button type="button" className={transformMode === 'rotate' ? 'cad-transform-active' : ''} aria-pressed={transformMode === 'rotate'} disabled={!selected?.length} onClick={() => changeTransformMode('rotate')} title="Girar pelos arcos coloridos">
-                    <Rotate3D size={19}/><span>Orientação</span>
-                  </button>
-                  <button type="button" className={transformMode === 'scale' ? 'cad-transform-active' : ''} aria-pressed={transformMode === 'scale'} disabled={!selected?.length} onClick={() => changeTransformMode('scale')} title="Redimensionar arrastando as alças">
-                    <Maximize2 size={19}/><span>Escala</span>
-                  </button>
-                </div>
-                {transformMode === 'scale' && (
+</div>
+              )}
+              {hasModel && ['translate','rotate','scale'].includes(activeInspectorTool) && (
+                <div className="cad-properties cad-tool-details">
+                  <div className="cad-transform-panel">                {transformMode === 'scale' && (
                   <button type="button" className={'cad-scale-lock' + (uniformScale ? ' cad-scale-locked' : '')} aria-pressed={uniformScale} onClick={changeUniformScale}>
                     {uniformScale ? <Lock size={16}/> : <LockOpen size={16}/>}
                     <span>{uniformScale ? 'Proporções bloqueadas' : 'Escala livre por eixo'}</span>
@@ -667,9 +720,11 @@ export default function CadViewerPage() {
                     : transformMode === 'translate'
                       ? 'Arraste as setas para mover por eixo ou o controle central para deslocar no plano da sua visão.'
                       : 'Escolha uma ferramenta e arraste diretamente no modelo. Clique novamente para desativá-la.'}</p>
-              </div>
-
-              {measureMode && (
+</div>
+                </div>
+              )}
+              {hasModel && activeInspectorTool === 'measure' && (
+                <div className="cad-properties cad-tool-details">              {measureMode && (
                 <div className="cad-measure-result cad-advanced-measure">
                   <div className="cad-measure-title"><Crosshair size={15}/> MEDIÇÕES AVANÇADAS</div>
                   <select aria-label="Tipo de medição" className="cad-measure-select"
@@ -709,7 +764,10 @@ export default function CadViewerPage() {
                   <small>Diâmetro e raio dependem dos pontos escolhidos; a espessura é uma amostra direcional sobre malha fechada.</small>
                 </div>
               )}
-              <div className="cad-expanded-view">
+</div>
+              )}
+              {hasModel && activeInspectorTool === 'expanded' && (
+                <div className="cad-properties cad-tool-details">              <div className="cad-expanded-view">
                 <div className="cad-property-label">VISTA EXPANDIDA</div>
                 <label htmlFor="cad-expand-amount">Separação dos componentes <strong>{expandedView}%</strong></label>
                 <input id="cad-expand-amount" type="range" min="0" max="100" step="1" value={expandedView} disabled={model.parts.length < 2}
@@ -723,19 +781,10 @@ export default function CadViewerPage() {
                 <button type="button" onClick={() => changeExpandedView(0)} disabled={!expandedView}>Restaurar montagem</button>
                 <small>{model.parts.length < 2 ? 'Adicione pelo menos duas peças para expandir a montagem.' : 'A separação é temporária e não altera a geometria original.'}</small>
               </div>
-            </div>
-          )}
-
-          {hasModel && (
-            <>
-          <div className="cad-panel-heading cad-analysis-heading"><Crosshair size={17}/><span>ANÁLISE GEOMÉTRICA</span></div>
-          <div className="cad-analysis-panel">
-            <div className="cad-segmented" role="group" aria-label="Tipo de análise geométrica">
-              <button type="button" className={analysisMode === 'collision' ? 'cad-segment-active' : ''}
-                onClick={() => { clearAnalysis(); setAnalysisMode('collision'); }} disabled={!hasModel || analysisBusy}>Interferências</button>
-              <button type="button" className={analysisMode === 'thickness' ? 'cad-segment-active' : ''}
-                onClick={() => { clearAnalysis(); setAnalysisMode('thickness'); }} disabled={!hasModel || analysisBusy}>Espessura</button>
-            </div>
+</div>
+              )}
+              {hasModel && ['collision','thickness'].includes(activeInspectorTool) && (
+                <div className="cad-tool-details">          <div className="cad-analysis-panel">
             {analysisMode === 'collision' ? (
               <>
                 <label className="cad-analysis-field">
@@ -800,11 +849,9 @@ export default function CadViewerPage() {
               onClick={clearAnalysis}>Limpar análise e restaurar cores</button>
           </div>
 
-            </>
-          )}
-
-          <div className="cad-panel-heading cad-settings-heading"><Monitor size={17}/><span>EXIBIÇÃO</span></div>
-          <div className="cad-control-block">
+</div>
+              )}
+              {activeInspectorTool === 'display' && (          <div className="cad-control-block">
             <label className="cad-control-label" htmlFor="cad-projection">PROJEÇÃO</label>
             <select id="cad-projection" value={projection} onChange={(event) => changeProjection(event.target.value)} disabled={!ready}>
               <option value="perspective">Perspectiva</option>
@@ -835,6 +882,9 @@ export default function CadViewerPage() {
             </div>
           </div>
 
+)}
+            </>)}
+          </div>
           <div className="cad-inspector-help">
             <button type="button" onClick={() => setShowHelp(true)}><CircleHelp size={17}/> Ajuda e orientações</button>
           </div>
