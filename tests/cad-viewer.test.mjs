@@ -77,6 +77,26 @@ test('converts OpenCascade mesh data and preserves STEP hierarchy and colors', (
   assert.ok(found);
 });
 
+test('OpenCascade WebAssembly really converts a STEP cube into triangulated geometry', async () => {
+  const { default: createKernel } = await import('@sunbox/occt-import-js');
+  const wasm = await readFile(new URL('../node_modules/@sunbox/occt-import-js/dist/occt-import-js.wasm', import.meta.url));
+  const cube = await readFile(new URL('./fixtures/cube.step', import.meta.url));
+  const kernel = await createKernel({ wasmBinary: wasm });
+  const result = kernel.ReadStepFile(new Uint8Array(cube), {
+    linearUnit: 'millimeter',
+    linearDeflectionType: 'bounding_box_ratio',
+    linearDeflection: 0.002,
+    angularDeflection: 0.35,
+  });
+  assert.equal(result.success, true, 'STEP must be parsed successfully');
+  const model = createStepModel(result);
+  assert.ok(countTriangles(model) >= 12, 'STEP cube should contain triangles');
+  const dimensions = new Box3().setFromObject(model).getSize(new Vector3());
+  assert.ok(Math.abs(dimensions.x - 300) < 1);
+  assert.ok(Math.abs(dimensions.y - 300) < 1);
+  assert.ok(Math.abs(dimensions.z - 300) < 1);
+});
+
 test('integrated demo includes distinct CAD components', () => {
   assert.ok(countTriangles(createExampleModel()) > 100);
 });
