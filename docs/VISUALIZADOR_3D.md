@@ -69,3 +69,10 @@ A ferramenta **Recorte**, na barra direita de Propriedades, exibe dois controles
 ## Precisão com Shift durante as transformações
 
 Segure **Shift enquanto arrasta** as alças 3D para ativar incrementos precisos: **posição de 0,1 unidade do modelo** (0,1 mm em STEP, e em STL/OBJ apenas quando a geometria foi construída em milímetros), **orientação de 10°** e **escala em passos de 0,1**. Soltar Shift retorna ao movimento livre; o cadeado de escala proporcional continua independente dessa opção. O recorte usa a barra inferior para deslocar o plano vertical da esquerda para a direita e a barra direita para deslocar o plano horizontal de baixo para cima. Ao iniciar o primeiro corte a orientação fica travada; trocar a vista não modifica a seção. Zere as duas barras antes de iniciar uma seção orientada por uma nova vista.
+
+
+## Duplicação de componentes e leitura numérica de transformações
+
+No explorador esquerdo, o botão **Duplicar** de cada peça cria uma nova peça na mesma camada, renomeada com **(cópia)** e levemente deslocada para facilitar sua seleção. Sua geometria e materiais são clonados, permitindo transformações e cores independentes. O procedimento integra o histórico Ctrl+Z/Ctrl+Y.
+
+Enquanto o manipulador 3D é arrastado, surge uma etiqueta próxima ao próprio gizmo, com valores em português: **Δ posição** por eixo, **Δ rotação** em graus por eixo e **escala** em porcentagem comparada ao estado original da peça. Para múltiplas peças, a etiqueta informa a mudança da operação coletiva atual. Os valores de posição são unidades da geometria (mm somente quando essa unidade é conhecida/assumida), e não alteram a precisão do modelo. A etiqueta some ao encerrar o arraste.
