@@ -5,7 +5,7 @@ import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { cubeCssMatrix, presetCameraOrientation, stepCameraOrientation } from '../src/lib/cadOrientation.js';
 import {
   SUPPORTED_CAD_EXTENSIONS, MAX_CAD_FILE_BYTES, cadExtension, validateCadFile,
-  createStlModel, createObjModel, createStepModel, createExampleModel,
+  createStlModel, createObjModel, createPlyModel, createStepModel, createExampleModel,
 } from '../src/lib/cadModel.js';
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
@@ -18,10 +18,10 @@ function countTriangles(group) {
   return count;
 }
 
-test('accepts only STL, OBJ, STEP, STP and rejects empty/oversized files', () => {
-  assert.deepEqual(SUPPORTED_CAD_EXTENSIONS, ['stl', 'obj', 'step', 'stp']);
+test('accepts STL, OBJ, PLY, STEP, STP and rejects empty/oversized files', () => {
+  assert.deepEqual(SUPPORTED_CAD_EXTENSIONS, ['stl', 'obj', 'ply', 'step', 'stp']);
   assert.equal(cadExtension('Peça.CAD.STP'), 'stp');
-  for (const name of ['p.stl', 'p.obj', 'p.step', 'p.stp']) {
+  for (const name of ['p.stl', 'p.obj', 'p.ply', 'p.step', 'p.stp']) {
     assert.equal(validateCadFile({ name, size: 1024 }), cadExtension(name));
   }
   assert.throws(() => validateCadFile({ name: 'test.zip', size: 10 }), /Formato não aceito/);
@@ -53,6 +53,55 @@ test('opens OBJ triangles and retains named components', () => {
   const mesh = object.children.find((child) => child.isMesh);
   assert.ok(mesh, 'OBJ should produce a mesh');
   assert.ok(mesh.material.isMeshStandardMaterial);
+});
+
+test('opens ASCII PLY triangle meshes with vertex colors', () => {
+  const source = [
+    'ply', 'format ascii 1.0', 'element vertex 3',
+    'property float x', 'property float y', 'property float z',
+    'property uchar red', 'property uchar green', 'property uchar blue',
+    'element face 1', 'property list uchar int vertex_indices', 'end_header',
+    '0 0 0 255 0 0', '20 0 0 0 255 0', '0 10 0 0 0 255', '3 0 1 2',
+  ].join('\\n') + '\\n';
+  const buffer = new TextEncoder().encode(source).buffer;
+  const model = createPlyModel(buffer, 'colorido.ply');
+  assert.equal(countTriangles(model), 1);
+  const mesh = model.children[0];
+  assert.equal(mesh.name, 'colorido.ply');
+  assert.equal(mesh.material.vertexColors, true);
+  assert.ok(mesh.geometry.getAttribute('color'));
+  const size = new Box3().setFromObject(model).getSize(new Vector3());
+  assert.deepEqual(size.toArray(), [20, 10, 0]);
+});
+
+test('opens binary little-endian PLY triangle meshes', () => {
+  const header = [
+    'ply', 'format binary_little_endian 1.0', 'element vertex 3',
+    'property float x', 'property float y', 'property float z',
+    'element face 1', 'property list uchar int vertex_indices', 'end_header', '',
+  ].join('\\n');
+  const headerBytes = new TextEncoder().encode(header);
+  const bytes = new Uint8Array(headerBytes.length + 3 * 12 + 1 + 3 * 4);
+  bytes.set(headerBytes);
+  const view = new DataView(bytes.buffer);
+  let offset = headerBytes.length;
+  for (const value of [0, 0, 0, 4, 0, 0, 0, 3, 0]) {
+    view.setFloat32(offset, value, true);
+    offset += 4;
+  }
+  view.setUint8(offset++, 3);
+  for (const index of [0, 1, 2]) {
+    view.setInt32(offset, index, true);
+    offset += 4;
+  }
+  const model = createPlyModel(bytes.buffer, 'binario.ply');
+  assert.equal(countTriangles(model), 1);
+  assert.equal(model.children[0].material.vertexColors, false);
+});
+
+test('rejects PLY point clouds without triangular faces', () => {
+  const content = 'ply\\nformat ascii 1.0\\nelement vertex 3\\nproperty float x\\nproperty float y\\nproperty float z\\nend_header\\n0 0 0\\n1 0 0\\n0 1 0\\n';
+  assert.throws(() => createPlyModel(new TextEncoder().encode(content).buffer, 'points.ply'), /malha triangular/);
 });
 
 test('converts OpenCascade mesh data and preserves STEP hierarchy and colors', () => {
