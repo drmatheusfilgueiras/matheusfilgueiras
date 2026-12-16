@@ -245,7 +245,9 @@ test('click-selected mesh can be individually colored and transformed', async ()
   assert.match(engine, /setPartColor\(id, hex\)/);
   assert.match(engine, /setLayerColor\(layerId, hex\)/);
   assert.match(engine, /selectPart\(hit\.object\.userData\.cadPartId, event\.shiftKey\)/);
-  assert.match(engine, /new THREE\.EdgesGeometry\(part\.object\.geometry/);
+  assert.match(engine, /cadSelectionEmissive/);
+  assert.doesNotMatch(engine, /new THREE\.EdgesGeometry\(part\.object\.geometry, 22\)/);
+  assert.doesNotMatch(engine, /depthTest: false/);
   assert.match(engine, /const pivot = new THREE\.Group\(\)/);
   assert.match(jsx, /type="color"/);
   assert.match(jsx, /cad-color-palette/);
@@ -269,4 +271,13 @@ test('Shift-click selection is additive and applies color and transformations to
   assert.doesNotMatch(jsx, /<select id="cad-transform-target"/);
   assert.doesNotMatch(jsx, /cad-sidebar-shortcuts/);
   assert.match(jsx, /cad-inspector-help/);
+});
+
+test('selection highlights dental surfaces without drawing hidden mesh edges', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  assert.match(engine, /material\.emissive\.setHex\(0x1c78bd\)/);
+  assert.match(engine, /material\.emissive\.copy\(original\.color\)/);
+  assert.match(engine, /delete material\.userData\.cadSelectionEmissive/);
+  assert.doesNotMatch(engine, /selectionOutlines/);
+  assert.doesNotMatch(engine, /depthTest: false/);
 });
