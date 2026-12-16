@@ -244,13 +244,27 @@ test('click-selected mesh can be individually colored and transformed', async ()
   const css = await read('src/pages/CadViewerPage.css');
   assert.match(engine, /setPartColor\(id, hex\)/);
   assert.match(engine, /setLayerColor\(layerId, hex\)/);
-  assert.match(engine, /setTransformTarget\('part', hit\.object\.userData\.cadPartId\)/);
+  assert.match(engine, /selectPart\(hit\.object\.userData\.cadPartId, event\.shiftKey\)/);
   assert.match(engine, /new THREE\.EdgesGeometry\(part\.object\.geometry/);
   assert.match(engine, /const pivot = new THREE\.Group\(\)/);
   assert.match(jsx, /type="color"/);
   assert.match(jsx, /cad-color-palette/);
-  assert.match(jsx, /part:.*part\.id/);
-  assert.match(jsx, /OBJETO ATIVO/);
+  assert.match(jsx, /selected\.some\(\(part\) => part\.id === id\)/);
+  assert.match(jsx, /SELEÇÃO ATUAL/);
   assert.match(css, /\.cad-selection-target/);
   assert.match(css, /\.cad-color-palette/);
+});
+
+test('Shift-click selection is additive and applies color and transformations to every selected part', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  assert.match(engine, /selectPart\(id, additive = false\)/);
+  assert.match(engine, /if \(additive && ids\.has\(key\)\) ids\.delete\(key\)/);
+  assert.match(engine, /selectParts\(ids\)/);
+  assert.match(engine, /this\.groupDrag\.members\.forEach/);
+  assert.match(engine, /this\.setTransformTarget\('multi'\)/);
+  assert.match(engine, /this\.selectPart\(hit\.object\.userData\.cadPartId, event\.shiftKey\)/);
+  assert.match(jsx, /selected\.forEach\(\(part\) => engine\.setPartColor\(part\.id, hex\)\)/);
+  assert.match(jsx, /Shift \+ clique/);
+  assert.doesNotMatch(jsx, /<select id="cad-transform-target"/);
 });
