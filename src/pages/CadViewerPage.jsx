@@ -55,6 +55,13 @@ export default function CadViewerPage() {
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
   const [sectionMode, setSectionMode] = useState(false);
   const [sectionCuts, setSectionCuts] = useState({ left: 0, bottom: 0 });
+  const [analysisMode, setAnalysisMode] = useState('collision');
+  const [analysisPartA, setAnalysisPartA] = useState('');
+  const [analysisPartB, setAnalysisPartB] = useState('');
+  const [analysisThicknessPart, setAnalysisThicknessPart] = useState('');
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState(null);
+  const [analysisError, setAnalysisError] = useState('');
 
   useEffect(() => {
     aliveRef.current = true;
@@ -79,6 +86,9 @@ export default function CadViewerPage() {
           onHistoryChange: (next) => { if (!cancelled) setHistory(next); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onMeasurementsChange: (items) => { if (!cancelled) setMeasurements(items); },
+          onAnalysisReset: () => {
+            if (!cancelled) { setAnalysisResult(null); setAnalysisError(''); }
+          },
           getMeasurementUnit: () => measurementUnitRef.current,
           onOrientation: (matrix) => {
             if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
@@ -279,6 +289,28 @@ export default function CadViewerPage() {
       ...old, parts: old.parts.map((part) => part.id === id ? { ...part, visible } : part),
     }) : old);
   };
+  const clearAnalysis = () => {
+    viewerRef.current?.clearAnalysis();
+    setAnalysisResult(null);
+    setAnalysisError('');
+  };
+  const runAnalysis = async (kind, partA, partB) => {
+    const engine = viewerRef.current;
+    if (!engine || analysisBusy) return;
+    if (measureMode) changeMeasure(false);
+    setAnalysisError('');
+    setAnalysisBusy(true);
+    try {
+      const result = kind === 'collision'
+        ? await engine.detectInterferenceForParts(partA, partB)
+        : await engine.showThicknessMap(partA);
+      if (aliveRef.current && result) setAnalysisResult({ mode: kind, ...result });
+    } catch (cause) {
+      if (aliveRef.current) setAnalysisError(cause instanceof Error ? cause.message : 'Não foi possível analisar este modelo.');
+    } finally {
+      if (aliveRef.current) setAnalysisBusy(false);
+    }
+  };
   const saveScreenshot = () => {
     if (!viewerRef.current || !model) return;
     const anchor = document.createElement('a');
@@ -323,6 +355,13 @@ export default function CadViewerPage() {
   const isStep = STEP_EXTENSIONS.includes(format);
   const currentUnit = isStep ? 'mm' : unit;
   const hasModel = !!model;
+  const analysisParts = (model?.parts || []).filter((part) => part.visible &&
+    model.layers.some((layer) => layer.id === part.layerId && layer.visible));
+  const currentPartA = analysisParts.some((part) => part.id === analysisPartA) ? analysisPartA : analysisParts[0]?.id || '';
+  const currentPartB = analysisParts.some((part) => part.id === analysisPartB && part.id !== currentPartA)
+    ? analysisPartB : analysisParts.find((part) => part.id !== currentPartA)?.id || '';
+  const currentThicknessPart = analysisParts.some((part) => part.id === analysisThicknessPart)
+    ? analysisThicknessPart : analysisParts.find((part) => part.id === selected?.[0]?.id)?.id || analysisParts[0]?.id || '';
   const busyOrNotReady = !ready || busy;
 
   return (
@@ -684,6 +723,78 @@ export default function CadViewerPage() {
             </div>
           )}
 
+          <div className="cad-panel-heading cad-analysis-heading"><Crosshair size={17}/><span>ANÁLISE GEOMÉTRICA</span></div>
+          <div className="cad-analysis-panel">
+            <div className="cad-segmented" role="group" aria-label="Tipo de análise geométrica">
+              <button type="button" className={analysisMode === 'collision' ? 'cad-segment-active' : ''}
+                onClick={() => { clearAnalysis(); setAnalysisMode('collision'); }} disabled={!hasModel}>Interferências</button>
+              <button type="button" className={analysisMode === 'thickness' ? 'cad-segment-active' : ''}
+                onClick={() => { clearAnalysis(); setAnalysisMode('thickness'); }} disabled={!hasModel}>Espessura</button>
+            </div>
+            {analysisMode === 'collision' ? (
+              <>
+                <label className="cad-analysis-field">
+                  <span>PEÇA A</span>
+                  <select value={currentPartA} disabled={!hasModel || analysisBusy} onChange={(event) => { setAnalysisPartA(event.target.value); clearAnalysis(); }}>
+                    {analysisParts.map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}
+                  </select>
+                </label>
+                <label className="cad-analysis-field">
+                  <span>PEÇA B</span>
+                  <select value={currentPartB} disabled={!hasModel || analysisBusy} onChange={(event) => { setAnalysisPartB(event.target.value); clearAnalysis(); }}>
+                    {analysisParts.filter((part) => part.id !== currentPartA).map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="cad-analysis-run" disabled={analysisParts.length < 2 || analysisBusy}
+                  onClick={() => runAnalysis('collision', currentPartA, currentPartB)}>
+                  {analysisBusy ? 'Analisando…' : 'Detectar interferências'}
+                </button>
+                {analysisResult?.mode === 'collision' && (
+                  <div className="cad-analysis-result" role="status">
+                    <strong>{!analysisResult.boundsOverlap
+                      ? 'Sem sobreposição dos limites das peças'
+                      : analysisResult.count > 0
+                        ? analysisResult.count + ' pontos de possível interferência'
+                        : 'Nenhuma interferência identificada nas amostras'}</strong>
+                    <span>{analysisResult.tested} pontos avaliados na região de sobreposição.</span>
+                    {analysisResult.count > 0 && <span>Os pontos destacados em vermelho indicam regiões suspeitas.</span>}
+                  </div>
+                )}
+                <small>Verificação aproximada por amostragem de superfícies fechadas. Não detecta obrigatoriamente todos os contatos nem mede a profundidade de penetração.</small>
+              </>
+            ) : (
+              <>
+                <label className="cad-analysis-field">
+                  <span>PEÇA PARA O MAPA</span>
+                  <select value={currentThicknessPart} disabled={!hasModel || analysisBusy}
+                    onChange={(event) => { setAnalysisThicknessPart(event.target.value); clearAnalysis(); }}>
+                    {analysisParts.map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="cad-analysis-run" disabled={!currentThicknessPart || analysisBusy}
+                  onClick={() => runAnalysis('thickness', currentThicknessPart)}>
+                  {analysisBusy ? 'Calculando espessuras…' : 'Gerar mapa de espessura'}
+                </button>
+                {analysisResult?.mode === 'thickness' && (
+                  <div className="cad-analysis-result" role="status">
+                    <div className="cad-thickness-gradient" aria-label="Escala de cores: azul fino, vermelho espesso"/>
+                    <div className="cad-thickness-range">
+                      <span>{formatNumber(analysisResult.min)} {currentUnit}</span>
+                      <span>{formatNumber(analysisResult.max)} {currentUnit}</span>
+                    </div>
+                    <strong>{analysisResult.readings} amostras válidas</strong>
+                    <span>Azul = menor espessura; vermelho = maior espessura.</span>
+                  </div>
+                )}
+                <small>Mapa estimado por raios internos, interpolado na malha. Requer superfícies fechadas e normais coerentes; não representa a espessura mínima certificada.</small>
+              </>
+            )}
+            {analysisError && <p className="cad-analysis-error" role="alert">{analysisError}</p>}
+            <button type="button" className="cad-analysis-clear"
+              disabled={!analysisResult && !analysisError}
+              onClick={clearAnalysis}>Limpar análise e restaurar cores</button>
+          </div>
+
           <div className="cad-panel-heading cad-settings-heading"><Monitor size={17}/><span>EXIBIÇÃO</span></div>
           <div className="cad-control-block">
             <label className="cad-control-label" htmlFor="cad-projection">PROJEÇÃO</label>
@@ -747,6 +858,7 @@ export default function CadViewerPage() {
               <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
               <li><strong>Medições avançadas:</strong> escolha distância, ângulo, diâmetro estimado, raio estimado ou espessura pontual; os resultados permanecem no modelo até serem apagados.</li>
               <li><strong>Vista expandida:</strong> separe os componentes pelo controle da barra direita e use Restaurar montagem para voltar ao encaixe anterior.</li>
+              <li><strong>Análise geométrica:</strong> escolha duas peças para identificar possíveis interferências, ou uma peça para gerar um mapa de espessura aproximado. Limpar análise restaura as cores originais.</li>
               <li><strong>Recorte:</strong> ative em Propriedades e deslize as barras inferior (horizontal) e direita (vertical). É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
