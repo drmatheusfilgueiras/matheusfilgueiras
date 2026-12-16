@@ -4,7 +4,7 @@ import {
   ArrowLeft, Box, Check, ChevronDown, CircleHelp, Crosshair, Download,
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
-  Copy, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
+  Copy, Expand, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -34,6 +34,9 @@ export default function CadViewerPage() {
   const [selected, setSelected] = useState(null);
   const [measurement, setMeasurement] = useState(null);
   const [measureMode, setMeasureMode] = useState(false);
+  const [measureType, setMeasureType] = useState('distance');
+  const [measurements, setMeasurements] = useState([]);
+  const [expandedView, setExpandedView] = useState(0);
   const [unit, setUnit] = useState('mm');
   const [projection, setProjection] = useState('perspective');
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
@@ -69,9 +72,11 @@ export default function CadViewerPage() {
             setModel(info);
             setSectionMode(engine.sectionEnabled);
             setSectionCuts({ ...engine.sectionCuts });
+            setExpandedView(engine.explodeAmount);
           },
           onHistoryChange: (next) => { if (!cancelled) setHistory(next); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
+          onMeasurementsChange: (items) => { if (!cancelled) setMeasurements(items); },
           onOrientation: (matrix) => {
             if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
           },
@@ -205,6 +210,16 @@ export default function CadViewerPage() {
     setMeasurement(null);
     if (value) setTransformMode(null);
   };
+  const changeMeasureType = (type) => {
+    viewerRef.current?.setMeasureType(type);
+    setMeasureType(type);
+    setMeasurement(null);
+  };
+  const changeExpandedView = (value) => {
+    viewerRef.current?.setExplode(Number(value));
+    setExpandedView(Number(value));
+  };
+  const removeMeasurement = (id) => viewerRef.current?.removeMeasurement(id);
   const updateColor = (hex) => {
     const engine = viewerRef.current;
     if (!engine || !selected?.length) return;
@@ -518,7 +533,10 @@ export default function CadViewerPage() {
                   <button type="button" onClick={() => viewerRef.current?.redo()} disabled={!hasModel || !history.redo} title="Refazer (Ctrl+Y)" aria-label="Refazer alteração"><Redo2 size={17}/><span>Refazer</span></button>
                   <button type="button" onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar (F)"><Focus size={17}/><span>Enquadrar</span></button>
                   <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Vista isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
-                  <button type="button" onClick={() => changeMeasure(!measureMode)} disabled={!hasModel} className={measureMode ? 'cad-tool-active' : ''} aria-pressed={measureMode} title="Medir entre dois pontos"><Ruler size={17}/><span>Medir</span></button>
+                  <button type="button" onClick={() => changeMeasure(!measureMode)} disabled={!hasModel} className={measureMode ? 'cad-tool-active' : ''} aria-pressed={measureMode} title="Medições avançadas"><Ruler size={17}/><span>Medir</span></button>
+                  <button type="button" onClick={() => setExpandedView((amount) => { const next = amount ? 0 : 35; viewerRef.current?.setExplode(next); return next; })}
+                    disabled={!hasModel} className={expandedView ? 'cad-tool-active' : ''} aria-pressed={expandedView > 0}
+                    title="Separar temporariamente os componentes"><Expand size={17}/><span>Vista expandida</span></button>
                   <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Salvar captura PNG"><Download size={17}/><span>Capturar</span></button>
                   <button type="button" onClick={toggleSection} disabled={!hasModel}
                     className={sectionMode ? 'cad-tool-active' : ''} aria-pressed={sectionMode}
@@ -598,18 +616,59 @@ export default function CadViewerPage() {
               </div>
 
               {measureMode && (
-                <div className="cad-measure-result">
-                  <div className="cad-measure-title"><Crosshair size={15}/> MEDIÇÃO</div>
-                  {measurement?.distance != null
-                    ? <strong>{formatNumber(measurement.distance)} <small>{currentUnit}</small></strong>
-                    : <span>{measurement?.points?.length === 1 ? 'Selecione o segundo ponto.' : 'Clique no primeiro ponto sobre uma peça.'}</span>}
+                <div className="cad-measure-result cad-advanced-measure">
+                  <div className="cad-measure-title"><Crosshair size={15}/> MEDIÇÕES AVANÇADAS</div>
+                  <select aria-label="Tipo de medição" className="cad-measure-select"
+                    value={measureType} onChange={(event) => changeMeasureType(event.target.value)}>
+                    <option value="distance">Distância entre pontos</option>
+                    <option value="angle">Ângulo entre três pontos</option>
+                    <option value="diameter">Diâmetro por dois pontos</option>
+                    <option value="radius">Raio por dois pontos</option>
+                    <option value="thickness">Espessura pontual</option>
+                  </select>
+                  {measurement?.error
+                    ? <span role="status">{measurement.error}</span>
+                    : measurement?.value != null
+                      ? <strong>{formatNumber(measurement.value)} <small>{measureType === 'angle' ? '°' : currentUnit}</small></strong>
+                      : <span>{measureType === 'angle'
+                          ? 'Selecione três pontos; o segundo é o vértice do ângulo.'
+                          : measureType === 'thickness'
+                            ? 'Clique numa superfície fechada para avaliar a espessura na direção da normal.'
+                            : 'Escolha dois pontos da superfície.'}</span>}
                   <div className="cad-measure-controls">
-                    <button type="button" onClick={() => viewerRef.current?.clearMeasurement()}>Refazer</button>
+                    <button type="button" onClick={() => viewerRef.current?.clearMeasurement()}>Reiniciar pontos</button>
                     <button type="button" onClick={() => changeMeasure(false)}>Concluir</button>
                   </div>
-                  <small>Distância reta entre pontos na malha; não é uma medição paramétrica de CAD.</small>
+                  {measurements.length > 0 && (
+                    <div className="cad-measure-list">
+                      {measurements.map((item) => (
+                        <div key={item.id} className="cad-measure-item">
+                          <span>{({ distance: 'Distância', angle: 'Ângulo', diameter: 'Diâmetro', radius: 'Raio', thickness: 'Espessura' })[item.type]}
+                            <strong>{formatNumber(item.value)} {item.type === 'angle' ? '°' : currentUnit}</strong>
+                          </span>
+                          <button type="button" aria-label={'Apagar medição ' + item.id} title="Apagar esta medição" onClick={() => removeMeasurement(item.id)}><X size={15}/></button>
+                        </div>
+                      ))}
+                      <button type="button" className="cad-measure-clear-all" onClick={() => viewerRef.current?.clearAllMeasurements()}>Limpar todas as cotas</button>
+                    </div>
+                  )}
+                  <small>Diâmetro e raio dependem dos pontos escolhidos; a espessura é uma amostra direcional sobre malha fechada.</small>
                 </div>
               )}
+              <div className="cad-expanded-view">
+                <div className="cad-property-label">VISTA EXPANDIDA</div>
+                <label htmlFor="cad-expand-amount">Separação dos componentes <strong>{expandedView}%</strong></label>
+                <input id="cad-expand-amount" type="range" min="0" max="100" step="1" value={expandedView}
+                  onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                  onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                  onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                  onBlur={() => viewerRef.current?.endHistoryGesture()}
+                  onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                  onKeyUp={() => viewerRef.current?.endHistoryGesture()}
+                  onChange={(event) => changeExpandedView(event.target.value)}/>
+                <button type="button" onClick={() => changeExpandedView(0)} disabled={!expandedView}>Restaurar montagem</button>
+                <small>A separação é temporária e não altera a geometria original.</small>
+              </div>
             </div>
           )}
 
@@ -674,7 +733,8 @@ export default function CadViewerPage() {
               <li><strong>Duplicar:</strong> clique no ícone de cópia ao lado de uma peça no explorador. A nova peça é independente e pode ser editada ou desfeita com Ctrl+Z.</li>
               <li><strong>Transformação:</strong> durante a movimentação, veja os valores numéricos ao lado do manipulador no objeto, comparados com a posição, rotação e escala originais.</li>
               <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
-              <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
+              <li><strong>Medições avançadas:</strong> escolha distância, ângulo, diâmetro estimado, raio estimado ou espessura pontual; os resultados permanecem no modelo até serem apagados.</li>
+              <li><strong>Vista expandida:</strong> separe os componentes pelo controle da barra direita e use Restaurar montagem para voltar ao encaixe anterior.</li>
               <li><strong>Recorte:</strong> ative em Propriedades e deslize as barras inferior (horizontal) e direita (vertical). É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
