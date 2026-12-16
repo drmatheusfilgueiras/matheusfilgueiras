@@ -462,6 +462,8 @@ export class CadEngine {
     return {
       assembly: this.model ? transform(this.model) : null,
       exploded: this.explodeAmount,
+      explodeOrigins: [...this.explodeOrigins].map(([id, origin]) =>
+        [id, { position: origin.position.toArray(), offset: origin.offset.toArray() }]),
       section: { enabled: this.sectionEnabled, cuts: { ...this.sectionCuts }, basis: this.sectionBasis ? { ...this.sectionBasis, right: [...this.sectionBasis.right], up: [...this.sectionBasis.up] } : null },
       layers: this.layers.map((layer) => ({
         id: layer.id, visible: layer.visible, deleted: !!layer.deleted,
@@ -505,7 +507,12 @@ export class CadEngine {
       object.updateMatrixWorld(true);
     };
     restoreTransform(this.model, snapshot.assembly);
-    if (typeof snapshot.exploded === 'number') this.setExplode(snapshot.exploded);
+    if (typeof snapshot.exploded === 'number') {
+      this.explodeAmount = snapshot.exploded;
+      this.explodeOrigins = new Map((snapshot.explodeOrigins || []).map(([id, origin]) =>
+        [id, { position: new THREE.Vector3().fromArray(origin.position),
+          offset: new THREE.Vector3().fromArray(origin.offset) }]));
+    }
     if (snapshot.section) {
       this.sectionCuts = { ...snapshot.section.cuts };
       this.sectionBasis = snapshot.section.basis ? { ...snapshot.section.basis, right: [...snapshot.section.basis.right], up: [...snapshot.section.basis.up] } : null;
