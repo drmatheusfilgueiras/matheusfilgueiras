@@ -11,7 +11,7 @@ import CadViewCube from '@/components/CadViewCube';
 import './CadViewerPage.css';
 
 const STEP_EXTENSIONS = ['step', 'stp'];
-const FORMATS = '.stl,.obj,.step,.stp';
+const FORMATS = '.stl,.obj,.ply,.step,.stp';
 const SAMPLE_NAME = 'Exemplo de conjunto mecânico';
 const formatNumber = (number) => Number(number).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const fileSize = (bytes) => bytes ? (bytes / 1024 / 1024).toFixed(2).replace('.', ',') + ' MB' : 'Exemplo integrado';
@@ -167,6 +167,7 @@ export default function CadViewerPage() {
       let object;
       if (extension === 'stl') object = importer.createStlModel(await file.arrayBuffer(), file.name);
       else if (extension === 'obj') object = importer.createObjModel(await file.text());
+      else if (extension === 'ply') object = importer.createPlyModel(await file.arrayBuffer(), file.name);
       else {
         const result = await readStep(await file.arrayBuffer());
         object = importer.createStepModel(result);
@@ -368,12 +369,12 @@ export default function CadViewerPage() {
   return (
     <div className="cad-page apple-test">
       <Helmet>
-        <title>Visualizador 3D — STL, OBJ e STEP | Matheus Filgueiras</title>
-        <meta name="description" content="Visualizador CAD 3D gratuito no navegador. Abra arquivos STL, OBJ e STEP, examine peças, alterne vistas, confira dimensões e faça medições sem editar o modelo." />
+        <title>Visualizador 3D — STL, OBJ, PLY e STEP | Matheus Filgueiras</title>
+        <meta name="description" content="Visualizador CAD 3D gratuito no navegador. Abra arquivos STL, OBJ, PLY e STEP, examine peças, alterne vistas, confira dimensões e faça medições sem editar o modelo." />
       </Helmet>
       <Seo
-        title="Visualizador 3D — STL, OBJ e STEP | Matheus Filgueiras"
-        description="Visualize STL, OBJ e STEP em 3D diretamente no navegador, com vistas técnicas, medições e controles CAD."
+        title="Visualizador 3D — STL, OBJ, PLY e STEP | Matheus Filgueiras"
+        description="Visualize STL, OBJ, PLY e STEP em 3D diretamente no navegador, com vistas técnicas, medições e controles CAD."
         url="https://matheusfilgueiras.com/visualizador3d"
         siteName="Matheus Filgueiras"
       />
@@ -423,8 +424,8 @@ export default function CadViewerPage() {
             <div className="cad-upload-icon">{busy ? <LoaderCircle className="cad-spin" size={23} /> : <UploadCloud size={23} />}</div>
             <strong>{busy ? 'Processando modelo…' : 'Adicionar arquivos ou camadas'}</strong>
             <span>ou clique para selecionar</span>
-            <div className="cad-ext-pills"><span>STL</span><span>OBJ</span><span>STEP / STP</span></div>
-            <small>STL, OBJ e STEP · Até 80 MB por arquivo</small>
+            <div className="cad-ext-pills"><span>STL</span><span>OBJ</span><span>PLY</span><span>STEP / STP</span></div>
+            <small>STL, OBJ, PLY e STEP · Até 80 MB por arquivo</small>
           </div>
           <button type="button" className="cad-demo-button" onClick={loadDemo} disabled={busyOrNotReady}>
             <Box size={15} /> Carregar modelo de exemplo
@@ -610,7 +611,7 @@ export default function CadViewerPage() {
                   <div key={axis}><span>{axis}</span><strong>{formatNumber(model.dimensions[i])} <small>{currentUnit}</small></strong></div>
                 ))}
               </div>
-              <p className="cad-unit-note">{isStep ? 'O arquivo STEP é convertido para milímetros.' : 'STL e OBJ não definem unidade física. A unidade selecionada é interpretativa; a geometria não é redimensionada.'}</p>
+              <p className="cad-unit-note">{isStep ? 'O arquivo STEP é convertido para milímetros.' : 'STL, OBJ e PLY não definem unidade física. A unidade selecionada é interpretativa; a geometria não é redimensionada.'}</p>
               {sectionMode && (
                 <div className="cad-section-properties">
                   <span className="cad-property-label">RECORTE ATIVO</span>
@@ -846,7 +847,7 @@ export default function CadViewerPage() {
             <button type="button" onClick={() => setShowHelp(false)} className="cad-help-close" aria-label="Fechar ajuda"><X size={20}/></button>
             <div className="cad-brand-mark"><Rotate3D size={22}/></div>
             <h2 id="cad-help-title">Como usar o visualizador</h2>
-            <p>Abra um arquivo STL, OBJ, STEP ou STP, ou use o exemplo integrado. Tudo é analisado no próprio navegador, sem upload para a hospedagem.</p>
+            <p>Abra um arquivo STL, OBJ, PLY, STEP ou STP, ou use o exemplo integrado. Tudo é analisado no próprio navegador, sem upload para a hospedagem.</p>
             <ul>
               <li><strong>Girar:</strong> arraste com o botão esquerdo.</li>
               <li><strong>Panorâmica:</strong> arraste com o botão direito ou Shift + botão esquerdo.</li>
@@ -868,6 +869,7 @@ export default function CadViewerPage() {
               <li><strong>Recorte:</strong> ative em Propriedades e deslize as barras inferior (horizontal) e direita (vertical). É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
+              <li><strong>PLY:</strong> aceita malhas triangulares ASCII ou binárias, preservando cores por vértice quando fornecidas; nuvens apenas de pontos não são suportadas.</li>
               <li><strong>STEP:</strong> a primeira conversão baixa o módulo OpenCascade/WebAssembly. Os modelos são triangulados apenas para exibição.</li>
             </ul>
             <p className="cad-help-disclaimer">As transformações são aplicadas aos objetos na visualização, preservando os arquivos originais e sem alterar a geometria paramétrica de arquivos STEP. Arquivos OBJ com texturas externas (.mtl) são apresentados sem essas texturas.</p>
