@@ -604,7 +604,7 @@ test('right inspector uses one contextual panel beneath uniform tool buttons', a
   for (const tool of ['info','measure','expanded','section','translate','rotate','scale','color','collision','thickness','display']) {
     assert.match(jsx, new RegExp("activeInspectorTool === '" + tool + "'|'" + tool + "',"));
   }
-  assert.match(css, /\.cad-inspector-tool-grid \{ grid-template-columns: repeat\(3/);
+  assert.match(css, /\.cad-inspector-tool-grid \{ grid-template-columns: repeat\(2/);
   assert.match(css, /\.cad-active-tool-panel/);
   assert.match(css, /\.cad-active-tool-heading/);
   assert.doesNotMatch(jsx, /<div className="cad-transform-actions"/);
