@@ -263,7 +263,8 @@ export default function CadViewerPage() {
   useEffect(() => {
     const onKey = (event) => {
       const target = event.target;
-      const editing = target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName);
+      const editing = target?.isContentEditable || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT' ||
+        (target?.tagName === 'INPUT' && !['range', 'color', 'checkbox', 'button'].includes(target.type));
       if (editing || event.altKey) return;
       const key = event.key.toLowerCase();
       const engine = viewerRef.current;
