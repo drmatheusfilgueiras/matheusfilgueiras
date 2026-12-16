@@ -69,7 +69,15 @@ export function createObjModel(text) {
 }
 
 export function createPlyModel(buffer, name) {
-  // PLYLoader supports both ASCII and binary little/big-endian PLY meshes.
+  // PLYLoader also parses point clouds as positions; require explicit faces here
+  // because the CAD engine and its analysis tools operate on triangle meshes.
+  const header = new TextDecoder('ascii').decode(buffer.slice(0, Math.min(buffer.byteLength, 65536)));
+  const headerEnd = header.indexOf('end_header');
+  const headerText = headerEnd >= 0 ? header.slice(0, headerEnd) : '';
+  if (!/^ply\\s*$/m.test(headerText) || !/^element\\s+face\\s+[1-9]\\d*\\s*$/m.test(headerText)) {
+    throw new Error('O PLY não contém uma malha triangular. Arquivos PLY somente de pontos ainda não são suportados.');
+  }
+  // PLYLoader supports ASCII and binary little/big-endian PLY meshes.
   const geometry = new PLYLoader().parse(buffer);
   const position = geometry.getAttribute('position');
   if (!position || position.count < 3 || (geometry.index?.count ?? position.count) < 3) {
