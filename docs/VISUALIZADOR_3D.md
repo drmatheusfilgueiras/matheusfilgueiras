@@ -52,3 +52,8 @@ O pré-render produz dist/visualizador3d.html, disponibilizado pela regra Apache
 - OpenCascade — https://dev.opencascade.org/
 
 Os avisos de licença das dependências distribuídas devem ser preservados.
+
+
+## Inspeção por recorte (visualização não destrutiva)
+
+A ferramenta **Recorte**, na barra direita de Propriedades, exibe quatro controles deslizantes sobre as bordas do canvas (cima, baixo, esquerda e direita). Cada controle ajusta um plano de corte independente, alinhado à orientação da câmera; os planos acompanham a rotação da visualização. **Restaurar recorte** retorna os quatro controles a zero. Desativar a ferramenta restaura os materiais e remove os planos, mantendo os valores para reativação. Os cortes são aplicados apenas no renderizador WebGL, a todas as peças visíveis; não modificam a malha STL/OBJ/STEP nem exportam geometria. As superfícies de corte são abertas (não há geração de tampas sólidas).
