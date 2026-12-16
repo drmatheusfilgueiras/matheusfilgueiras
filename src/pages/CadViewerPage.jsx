@@ -298,6 +298,7 @@ export default function CadViewerPage() {
     const engine = viewerRef.current;
     if (!engine || analysisBusy) return;
     if (measureMode) changeMeasure(false);
+    if (kind === 'thickness') setAnalysisThicknessPart(partA);
     setAnalysisError('');
     setAnalysisBusy(true);
     try {
@@ -727,9 +728,9 @@ export default function CadViewerPage() {
           <div className="cad-analysis-panel">
             <div className="cad-segmented" role="group" aria-label="Tipo de análise geométrica">
               <button type="button" className={analysisMode === 'collision' ? 'cad-segment-active' : ''}
-                onClick={() => { clearAnalysis(); setAnalysisMode('collision'); }} disabled={!hasModel}>Interferências</button>
+                onClick={() => { clearAnalysis(); setAnalysisMode('collision'); }} disabled={!hasModel || analysisBusy}>Interferências</button>
               <button type="button" className={analysisMode === 'thickness' ? 'cad-segment-active' : ''}
-                onClick={() => { clearAnalysis(); setAnalysisMode('thickness'); }} disabled={!hasModel}>Espessura</button>
+                onClick={() => { clearAnalysis(); setAnalysisMode('thickness'); }} disabled={!hasModel || analysisBusy}>Espessura</button>
             </div>
             {analysisMode === 'collision' ? (
               <>
@@ -791,7 +792,7 @@ export default function CadViewerPage() {
             )}
             {analysisError && <p className="cad-analysis-error" role="alert">{analysisError}</p>}
             <button type="button" className="cad-analysis-clear"
-              disabled={!analysisResult && !analysisError}
+              disabled={analysisBusy || (!analysisResult && !analysisError)}
               onClick={clearAnalysis}>Limpar análise e restaurar cores</button>
           </div>
 
