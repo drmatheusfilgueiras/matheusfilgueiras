@@ -440,14 +440,6 @@ export default function CadViewerPage() {
             <div className="cad-panel-empty cad-inspector-empty">Abra um modelo para visualizar as suas dimensões e propriedades geométricas.</div>
           ) : (
             <div className="cad-properties">
-              <span className="cad-property-label">CONJUNTO DE MODELOS</span>
-              <strong className="cad-file-name">{model.layers.length} {model.layers.length === 1 ? 'camada carregada' : 'camadas carregadas'}</strong>
-              <div className="cad-properties-grid">
-                <div><span>CAMADAS</span><strong>{model.layers.length}</strong></div>
-                <div><span>TAMANHO</span><strong>{fileSize(bytes)}</strong></div>
-                <div><span>COMPONENTES</span><strong>{formatNumber(model.parts.length)}</strong></div>
-                <div><span>TRIÂNGULOS</span><strong>{formatNumber(model.triangles)}</strong></div>
-              </div>
               <div className="cad-metric-heading">
                 <span className="cad-property-label">DIMENSÕES DO CONJUNTO</span>
                 {!isStep && <select aria-label="Unidade assumida do modelo" value={unit} onChange={(event) => setUnit(event.target.value)}>
