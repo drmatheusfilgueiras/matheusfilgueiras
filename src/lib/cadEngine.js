@@ -37,6 +37,7 @@ export class CadEngine {
     this.nextPartId = 1;
     this.nextLayerId = 1;
     this.selected = null;
+    this.selectionOutline = null;
     this.markers = [];
     this.measurePoints = [];
     this.measureMode = false;
@@ -122,7 +123,7 @@ export class CadEngine {
         const ratio = Math.max(0.001, object.scale[dimension] / initial[dimension]);
         object.scale.copy(initial).multiplyScalar(ratio);
       }
-      // The geometry remains untouched; only the layer or assembly Group moves.
+      // The geometry remains untouched; only the selected part, layer or assembly moves.
       this.clearMeasurement();
       this.callbacks.onTransformChange?.(this.modelInfo());
     });
@@ -316,7 +317,20 @@ export class CadEngine {
         else object.material = copy;
         material.dispose();
       });
-      const part = { id, layerId, name: object.name, triangles: trianglesIn(object), object };
+      // Give individual meshes a centered transform pivot without changing vertices.
+      const parent = object.parent;
+      const center = new THREE.Box3().setFromObject(object).getCenter(new THREE.Vector3());
+      const pivot = new THREE.Group();
+      pivot.name = 'Pivô · ' + object.name;
+      if (parent) {
+        model.updateWorldMatrix(true, true);
+        parent.updateWorldMatrix(true, false);
+        parent.add(pivot);
+        pivot.position.copy(parent.worldToLocal(center.clone()));
+        pivot.updateWorldMatrix(true, false);
+        pivot.attach(object);
+      }
+      const part = { id, layerId, name: object.name, triangles: trianglesIn(object), object, pivot };
       this.parts.push(part);
       return part;
     });
@@ -338,7 +352,7 @@ export class CadEngine {
       dimensions: size.toArray(),
       triangles: this.parts.reduce((sum, part) => sum + part.triangles, 0),
       parts: this.parts.map(({ id, layerId, name, triangles, object }) =>
-        ({ id, layerId, name, triangles, visible: object.visible })),
+        ({ id, layerId, name, triangles, visible: object.visible, color: materialsOf(object)[0]?.color?.getHexString() ? '#' + materialsOf(object)[0].color.getHexString() : null })),
       layers: this.layers.map(({ id, name, opacity, visible, parts }) =>
         ({ id, name, opacity, visible, partIds: parts.map((part) => part.id) })),
     };
@@ -379,10 +393,12 @@ export class CadEngine {
   }
 
   setTransformTarget(scope, id) {
-    this.transformScope = scope === 'all' ? 'all' : String(id);
+    this.transformScope = scope === 'all' ? 'all' : scope === 'part' ? 'part:' + String(id) : String(id);
     const object = this.transformScope === 'all'
       ? this.model
-      : this.layers.find((layer) => layer.id === this.transformScope)?.group;
+      : this.transformScope.startsWith('part:')
+        ? this.parts.find((part) => part.id === this.transformScope.slice(5))?.pivot
+        : this.layers.find((layer) => layer.id === this.transformScope)?.group;
     this.transformControls.detach();
     if (object && this.transformMode) {
       this.transformControls.attach(object);
@@ -403,6 +419,23 @@ export class CadEngine {
 
   setUniformScale(locked) {
     this.transformUniform = !!locked;
+  }
+
+  setPartColor(id, hex) {
+    const part = this.parts.find((item) => item.id === id);
+    if (!part || !/^#[0-9a-f]{6}$/i.test(hex)) return;
+    const next = new THREE.Color(hex);
+    materialsOf(part.object).forEach((material) => {
+      if (material.color) material.color.copy(next);
+    });
+    return this.modelInfo();
+  }
+
+  setLayerColor(layerId, hex) {
+    const layer = this.layers.find((item) => item.id === layerId);
+    if (!layer || !/^#[0-9a-f]{6}$/i.test(hex)) return;
+    layer.parts.forEach((part) => this.setPartColor(part.id, hex));
+    return this.modelInfo();
   }
 
   getTransform(scope, id) {
@@ -457,6 +490,7 @@ export class CadEngine {
     if (index < 0) return this.modelInfo();
     const layer = this.layers[index];
     if (this.selected && layer.parts.some((part) => part.object === this.selected)) this.selectPart(null);
+    if (this.transformScope === 'layer' + id || this.transformScope === id || (this.transformScope.startsWith('part:') && layer.parts.some((part) => 'part:' + part.id === this.transformScope))) this.setTransformTarget('all', 'all');
     this.clearMeasurement();
     if (this.transformControls.object === layer.group) this.transformControls.detach();
     this.model.remove(layer.group);
@@ -572,24 +606,22 @@ export class CadEngine {
   }
 
   selectPart(id) {
-    if (this.selected) {
-      materialsOf(this.selected).forEach((mat) => {
-        if (mat.userData.cadEmissive) {
-          mat.emissive.copy(mat.userData.cadEmissive.color);
-          mat.emissiveIntensity = mat.userData.cadEmissive.intensity;
-          delete mat.userData.cadEmissive;
-        }
-      });
+    if (this.selectionOutline) {
+      this.selectionOutline.parent?.remove(this.selectionOutline);
+      disposeMesh(this.selectionOutline);
+      this.selectionOutline = null;
     }
     const part = this.parts.find((item) => item.id === id);
     this.selected = part?.object || null;
-    if (this.selected) {
-      materialsOf(this.selected).forEach((mat) => {
-        if (!mat.emissive) return;
-        mat.userData.cadEmissive = { color: mat.emissive.clone(), intensity: mat.emissiveIntensity };
-        mat.emissive.setHex(0x2689e8);
-        mat.emissiveIntensity = 0.35;
-      });
+    if (part) {
+      const outline = new THREE.LineSegments(
+        new THREE.EdgesGeometry(part.object.geometry, 22),
+        new THREE.LineBasicMaterial({ color: 0x65b7ff, transparent: true, opacity: 0.95, depthTest: false }),
+      );
+      outline.raycast = () => {};
+      outline.renderOrder = 8;
+      part.object.add(outline);
+      this.selectionOutline = outline;
     }
     this.callbacks.onSelect?.(part ? { id: part.id, layerId: part.layerId, name: part.name, triangles: part.triangles } : null);
   }
@@ -599,7 +631,10 @@ export class CadEngine {
     if (part) {
       part.object.visible = !!visible;
       this.renderer.shadowMap.needsUpdate = true;
-      if (!visible && this.selected === part.object) this.selectPart(null);
+      if (!visible && this.selected === part.object) {
+        this.selectPart(null);
+        if (this.transformScope === 'part:' + id) this.setTransformTarget('layer', part.layerId);
+      }
     }
   }
 
@@ -635,8 +670,9 @@ export class CadEngine {
     }
     const hit = hits[0];
     if (!this.measureMode) {
-      if (this.transformControls.axis) return;
+      if (this.transformControls.axis || this.transformDragging) return;
       this.selectPart(hit.object.userData.cadPartId);
+      this.setTransformTarget('part', hit.object.userData.cadPartId);
       return;
     }
 
