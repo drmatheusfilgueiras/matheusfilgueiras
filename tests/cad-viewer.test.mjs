@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, BufferGeometry, Float32BufferAttribute, PerspectiveCamera, Vector3 } from 'three';
 import { cubeCssMatrix, presetCameraOrientation, stepCameraOrientation } from '../src/lib/cadOrientation.js';
 import {
   SUPPORTED_CAD_EXTENSIONS, MAX_CAD_FILE_BYTES, cadExtension, validateCadFile,
-  createStlModel, createObjModel, createPlyModel, createStepModel, createExampleModel,
+  createStlModel, createObjModel, createPlyModel, improvePlyNormals, createStepModel, createExampleModel,
 } from '../src/lib/cadModel.js';
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
@@ -72,6 +72,30 @@ test('opens ASCII PLY triangle meshes with vertex colors', () => {
   assert.ok(mesh.geometry.getAttribute('color'));
   const size = new Box3().setFromObject(model).getSize(new Vector3());
   assert.deepEqual(size.toArray(), [20, 10, 0]);
+});
+
+test('smooths PLY surface normals without modifying geometry or vertex colors', () => {
+  const geometry = new BufferGeometry();
+  // Two triangles share a bent edge but use duplicated, non-indexed vertices.
+  geometry.setAttribute('position', new Float32BufferAttribute([
+    0, 0, 0,   1, 0, 0,   0, 1, 0,
+    1, 0, 0,   0, 0, 0,   0, 0, 1,
+  ], 3));
+  geometry.setAttribute('color', new Float32BufferAttribute([
+    1, 0, 0,   0, 1, 0,   0, 0, 1,
+    0, 1, 0,   1, 0, 0,   1, 1, 1,
+  ], 3));
+  const before = Array.from(geometry.getAttribute('position').array);
+  const colors = Array.from(geometry.getAttribute('color').array);
+  assert.equal(improvePlyNormals(geometry), true);
+  const normals = geometry.getAttribute('normal');
+  for (const [first, duplicate] of [[0, 4], [1, 3]]) {
+    const a = [normals.getX(first), normals.getY(first), normals.getZ(first)];
+    const b = [normals.getX(duplicate), normals.getY(duplicate), normals.getZ(duplicate)];
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-6);
+  }
+  assert.deepEqual(Array.from(geometry.getAttribute('position').array), before);
+  assert.deepEqual(Array.from(geometry.getAttribute('color').array), colors);
 });
 
 test('opens binary little-endian PLY triangle meshes', () => {
