@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 
 const read = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
-const pages = ['index', 'sobre', 'contato', 'privacidade', 'termos', 'unidos_pela_bravura'];
+const pages = ['index', 'sobre', 'contato', 'privacidade', 'termos', 'unidos_pela_bravura', 'visualizador3d'];
 
 test('Public pages are pre-rendered with semantic content and canonical URLs', async () => {
   for (const name of pages) {
