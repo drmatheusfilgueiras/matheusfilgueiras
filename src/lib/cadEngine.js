@@ -408,6 +408,7 @@ export class CadEngine {
     });
     return {
       assembly: this.model ? transform(this.model) : null,
+      section: { enabled: this.sectionEnabled, cuts: { ...this.sectionCuts } },
       layers: this.layers.map((layer) => ({
         id: layer.id, visible: layer.visible, deleted: !!layer.deleted,
         opacity: layer.opacity, transform: transform(layer.group),
@@ -450,6 +451,10 @@ export class CadEngine {
       object.updateMatrixWorld(true);
     };
     restoreTransform(this.model, snapshot.assembly);
+    if (snapshot.section) {
+      this.sectionCuts = { ...snapshot.section.cuts };
+      this.setSectionEnabled(snapshot.section.enabled);
+    }
     for (const state of snapshot.layers) {
       const layer = this.layers.find((item) => item.id === state.id);
       if (!layer) continue;
@@ -516,6 +521,7 @@ export class CadEngine {
   }
 
   setSectionEnabled(enabled) {
+    const before = this.captureState();
     this.sectionEnabled = !!enabled;
     if (this.sectionEnabled) {
       this.applySectionMaterials();
@@ -524,17 +530,22 @@ export class CadEngine {
       this.restoreSectionMaterials();
     }
     this.renderer.shadowMap.needsUpdate = true;
+    this.recordChange(before);
   }
 
   setSectionCut(side, amount) {
     if (!['top', 'bottom', 'left', 'right'].includes(side)) return;
+    const before = this.captureState();
     this.sectionCuts[side] = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
     if (this.sectionEnabled) this.updateSectionPlanes();
+    this.recordChange(before);
   }
 
   resetSectionCuts() {
+    const before = this.captureState();
     this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
     if (this.sectionEnabled) this.updateSectionPlanes();
+    this.recordChange(before);
   }
 
   applySectionMaterials() {
@@ -695,7 +706,7 @@ export class CadEngine {
   setLayerColor(layerId, hex) {
     const layer = this.layers.find((item) => item.id === layerId);
     if (!layer || !/^#[0-9a-f]{6}$/i.test(hex)) return;
-    layer.parts.forEach((part) => this.setPartColor(part.id, hex));
+    this.setPartsColor(layer.parts.map((part) => part.id), hex);
     return this.modelInfo();
   }
 
