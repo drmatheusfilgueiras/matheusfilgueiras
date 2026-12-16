@@ -242,7 +242,7 @@ export default function CadViewerPage() {
     const next = viewerRef.current?.removeLayer(id) || null;
     setModel(next);
     if (!next) { setSelected([]); setTransformScope(null); }
-    if (!next) { setFilename(''); setBytes(0); setFormat(''); setTransformMode(null); }
+    if (!next) { setFilename(''); setBytes(0); setFormat(''); setTransformMode(null); setSectionMode(false); setSectionCuts({ top: 0, bottom: 0, left: 0, right: 0 }); }
   };
   const setVisibility = (id, visible) => {
     viewerRef.current?.setPartVisible(id, visible);
