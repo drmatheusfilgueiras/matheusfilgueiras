@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 
-export const SUPPORTED_CAD_EXTENSIONS = ['stl', 'obj', 'step', 'stp'];
+export const SUPPORTED_CAD_EXTENSIONS = ['stl', 'obj', 'ply', 'step', 'stp'];
 export const MAX_CAD_FILE_BYTES = 80 * 1024 * 1024;
 
 export function cadExtension(name) {
@@ -11,7 +12,7 @@ export function cadExtension(name) {
 
 export function validateCadFile(file) {
   if (!file || !SUPPORTED_CAD_EXTENSIONS.includes(cadExtension(file.name))) {
-    throw new Error('Formato não aceito. Selecione um arquivo STL, OBJ, STEP ou STP.');
+    throw new Error('Formato não aceito. Selecione um arquivo STL, OBJ, PLY, STEP ou STP.');
   }
   if (file.size === 0) throw new Error('O arquivo selecionado está vazio.');
   if (file.size > MAX_CAD_FILE_BYTES) {
@@ -64,6 +65,35 @@ export function createObjModel(text) {
       color, side: THREE.DoubleSide, metalness: 0.08, roughness: 0.66,
     });
   });
+  return model;
+}
+
+export function createPlyModel(buffer, name) {
+  // PLYLoader supports both ASCII and binary little/big-endian PLY meshes.
+  const geometry = new PLYLoader().parse(buffer);
+  const position = geometry.getAttribute('position');
+  if (!position || position.count < 3 || (geometry.index?.count ?? position.count) < 3) {
+    geometry.dispose();
+    throw new Error('O PLY não contém uma malha triangular. Arquivos PLY somente de pontos ainda não são suportados.');
+  }
+  const triangles = (geometry.index?.count ?? position.count) / 3;
+  if (!Number.isInteger(triangles)) {
+    geometry.dispose();
+    throw new Error('O PLY não contém faces triangulares válidas.');
+  }
+  if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+  const model = new THREE.Group();
+  const hasVertexColor = !!geometry.getAttribute('color');
+  const material = new THREE.MeshStandardMaterial({
+    color: hasVertexColor ? 0xffffff : 0x91b9e6,
+    vertexColors: hasVertexColor,
+    metalness: 0.08,
+    roughness: 0.67,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = safeName(name, 'Malha PLY');
+  model.add(mesh);
   return model;
 }
 
