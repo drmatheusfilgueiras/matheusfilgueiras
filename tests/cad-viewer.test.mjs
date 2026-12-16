@@ -219,3 +219,21 @@ test('CAD assembly exposes independent layers, opacity and transforms', async ()
   assert.doesNotMatch(jsx, /Visualização somente leitura/);
   assert.doesNotMatch(jsx, /> Processamento local</);
 });
+
+test('mouse-driven CAD transforms use Three.js manipulators, without numeric inputs', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  assert.match(engine, /TransformControls/);
+  assert.match(engine, /setTransformMode\(mode\)/);
+  assert.match(engine, /setTransformTarget\(scope, id\)/);
+  assert.match(engine, /setUniformScale\(locked\)/);
+  assert.match(engine, /'dragging-changed'/);
+  assert.match(engine, /this\.controls\.enabled = !event\.value/);
+  assert.match(engine, /this\.transformControls\.camera = this\.camera/);
+  assert.match(jsx, /Posição/);
+  assert.match(jsx, /Orientação/);
+  assert.match(jsx, /Proporções bloqueadas/);
+  assert.match(jsx, /Escala livre por eixo/);
+  assert.doesNotMatch(jsx, /cad-transform-fields/);
+  assert.doesNotMatch(jsx, /type="number"/);
+});
