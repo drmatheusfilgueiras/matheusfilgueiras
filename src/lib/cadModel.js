@@ -80,7 +80,7 @@ export function createStepModel(result) {
     if (!positions || positions.length < 9) return;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    if (triangles?.length) geometry.setIndex(triangles);
+    if (triangles?.length) geometry.setIndex(new THREE.Uint32BufferAttribute(triangles, 1));
 
     const normals = flatNumbers(source.attributes?.normal?.array);
     if (normals?.length === positions.length) {
