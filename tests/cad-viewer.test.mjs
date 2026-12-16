@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { Box3, Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { cubeCssMatrix, presetCameraOrientation, stepCameraOrientation } from '../src/lib/cadOrientation.js';
 import {
   SUPPORTED_CAD_EXTENSIONS, MAX_CAD_FILE_BYTES, cadExtension, validateCadFile,
   createStlModel, createObjModel, createStepModel, createExampleModel,
@@ -117,6 +118,73 @@ test('CAD visualization keeps soft shadows scale-aware and off the imported geom
   assert.match(source, /this\.renderer\.shadowMap\.needsUpdate = true/);
   assert.match(source, /this\.shadowFloor\.visible = false/);
   assert.match(source, /disposeMesh\(this\.shadowFloor\)/);
+});
+
+test('navigation cube uses the same axes as the camera at front and oblique orientations', () => {
+  const camera = new PerspectiveCamera(42, 1, 0.1, 1000);
+  camera.up.set(0, 0, 1);
+  camera.position.set(0, -10, 0);
+  camera.lookAt(0, 0, 0);
+  const front = cubeCssMatrix(camera).replace(/^matrix3d\(|\)$/g, '').split(',').map(Number);
+  assert.equal(front.length, 16);
+  for (let i = 0; i < 16; i++) {
+    assert.ok(Math.abs(front[i] - (i % 5 === 0 ? 1 : 0)) < 0.00001, 'Front should be a visually neutral cube');
+  }
+  camera.position.set(12, -14, 9);
+  camera.lookAt(0, 0, 0);
+  const oblique = cubeCssMatrix(camera).replace(/^matrix3d\(|\)$/g, '').split(',').map(Number);
+  assert.ok(oblique.every(Number.isFinite));
+  for (const col of [0, 4, 8]) {
+    assert.ok(Math.abs(Math.hypot(oblique[col], oblique[col + 1], oblique[col + 2]) - 1) < 0.00001);
+  }
+});
+
+test('navigation arrows rotate 90 degrees relative to the camera; faces use exact CAD axes', () => {
+  const camera = new PerspectiveCamera(42, 1, 0.1, 1000);
+  const target = new Vector3(0, 0, 0);
+  camera.up.set(0, 0, 1);
+  camera.position.set(0, -10, 0);
+  camera.lookAt(target);
+  const right = stepCameraOrientation(camera, target, 'right');
+  assert.ok(right.direction.distanceTo(new Vector3(1, 0, 0)) < 0.00001);
+  assert.ok(right.up.distanceTo(new Vector3(0, 0, 1)) < 0.00001);
+  const left = stepCameraOrientation(camera, target, 'left');
+  assert.ok(left.direction.distanceTo(new Vector3(-1, 0, 0)) < 0.00001);
+  const up = stepCameraOrientation(camera, target, 'up');
+  assert.ok(up.direction.distanceTo(new Vector3(0, 0, 1)) < 0.00001);
+  const down = stepCameraOrientation(camera, target, 'down');
+  assert.ok(down.direction.distanceTo(new Vector3(0, 0, -1)) < 0.00001);
+  const front = presetCameraOrientation('front');
+  assert.ok(front.direction.distanceTo(new Vector3(0, -1, 0)) < 0.00001);
+  assert.ok(presetCameraOrientation('top').direction.distanceTo(new Vector3(0, 0, 1)) < 0.00001);
+  assert.throws(() => stepCameraOrientation(camera, target, 'diagonal'), /Direção inválida/);
+});
+
+test('CAD page collapses the inspector and keeps its controls usable without the top toolbar', async () => {
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const cube = await read('src/components/CadViewCube.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  const engine = await read('src/lib/cadEngine.js');
+  assert.match(jsx, /cad-layout-inspector-collapsed/);
+  assert.match(jsx, /cad-inspector-rail/);
+  assert.match(jsx, /Recolher painel de propriedades/);
+  assert.match(jsx, /Expandir painel de propriedades/);
+  assert.match(jsx, /cad-inspector-tool-grid/);
+  assert.match(jsx, /cad-inspector-tool-grid[\s\S]*Enquadrar[\s\S]*Isométrica[\s\S]*Medir/);
+  assert.match(jsx, /<CadViewCube[\s\S]*onRotate=\{rotateView\}/);
+  assert.doesNotMatch(jsx, /cad-toolbar|cad-viewport-corner|cad-viewport-bottom|cad-bottom-bar/);
+  assert.match(cube, /cad-nav-arrow-up/);
+  assert.match(cube, /cad-nav-arrow-down/);
+  assert.match(cube, /cad-nav-arrow-left/);
+  assert.match(cube, /cad-nav-arrow-right/);
+  assert.match(cube, /FACES\.map/);
+  assert.match(css, /\.cad-sidebar-right-collapsed/);
+  assert.match(css, /\.cad-layout\.cad-layout-inspector-collapsed/);
+  assert.match(css, /\.cad-nav-widget/);
+  assert.match(engine, /this\.controls\.addEventListener\('change', this\.onControlsChange\)/);
+  assert.match(engine, /this\.callbacks\.onOrientation/);
+  assert.match(engine, /stepView\(arrow\)/);
+  assert.match(engine, /this\.camera\.quaternion\.copy\(motion\.start\)\.slerp\(motion\.end, eased\)/);
 });
 
 test('3D viewer has a real prerendered route and bundled STEP runtime', async () => {
