@@ -349,7 +349,7 @@ export class CadEngine {
   setTransform(scope, id, kind, axis, value) {
     const object = scope === 'all' ? this.model : this.layers.find((layer) => layer.id === id)?.group;
     if (!object || !['position', 'rotation', 'scale'].includes(kind) || ![0, 1, 2].includes(axis) || !Number.isFinite(value)) return null;
-    if (kind === 'rotation') object.rotation.setComponent(axis, value * Math.PI / 180);
+    if (kind === 'rotation') object.rotation[['x', 'y', 'z'][axis]] = value * Math.PI / 180;
     else if (kind === 'scale') {
       if (value <= 0 || value > 10000) return null;
       object.scale.setComponent(axis, value);
