@@ -494,6 +494,7 @@ test('dense dental mesh analysis uses spatial acceleration and a bounded work bu
   assert.match(analysis, /function rayTriangle\(/);
   assert.match(analysis, /function rayIntersections\(/);
   assert.match(analysis, /function buildNearestTree\(/);
+  assert.match(analysis, /normal: normal\.clone\(\)/);
   assert.match(analysis, /function nearest\(/);
   assert.match(analysis, /const MAX_TRIANGLES = 900000/);
   assert.match(analysis, /const MAX_SAMPLES = 240/);
