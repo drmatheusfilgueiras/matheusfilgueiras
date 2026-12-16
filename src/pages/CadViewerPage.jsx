@@ -526,14 +526,14 @@ export default function CadViewerPage() {
             </div>
           </div>
 
-          <div className="cad-inspector-help">
-            <button type="button" onClick={() => setShowHelp(true)}><CircleHelp size={17}/> Ajuda e orientações</button>
-          </div>
           <div className="cad-sidebar-shortcuts">
             <span className="cad-property-label">ATALHOS</span>
             <div><span>Enquadrar o modelo</span><Key>F</Key></div>
             <div><span>Vistas iso / frente / topo / direita</span><span><Key>1</Key> <Key>2</Key> <Key>3</Key> <Key>4</Key></span></div>
             <div><span>Interromper medição</span><Key>Esc</Key></div>
+          </div>
+          <div className="cad-inspector-help">
+            <button type="button" onClick={() => setShowHelp(true)}><CircleHelp size={17}/> Ajuda e orientações</button>
           </div>
             </>
           )}
