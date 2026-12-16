@@ -226,8 +226,7 @@ export default function CadViewerPage() {
   const removeLayer = (id) => {
     const next = viewerRef.current?.removeLayer(id) || null;
     setModel(next);
-    setSelected([]);
-    setTransformScope(null);
+    if (!next) { setSelected([]); setTransformScope(null); }
     if (!next) { setFilename(''); setBytes(0); setFormat(''); setTransformMode(null); }
   };
   const setVisibility = (id, visible) => {
