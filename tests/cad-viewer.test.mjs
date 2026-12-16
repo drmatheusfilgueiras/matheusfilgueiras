@@ -436,3 +436,19 @@ test('Vista expandida separates meshes temporarily and restores exact layout on 
   assert.match(jsx, /changeExpandedView/);
   assert.match(css, /\.cad-expanded-view/);
 });
+
+test('orientation cube offers camera-positioned light without moving model or following later camera motion', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  assert.match(engine, /illuminateFromCurrentView\(\)/);
+  assert.match(engine, /this\.camera\.getWorldPosition\(new THREE\.Vector3\(\)\)\.sub\(center\)/);
+  assert.match(engine, /this\.lightDirection = direction\.normalize\(\)/);
+  assert.match(engine, /this\.keyLight\.position\.copy\(center\)\.addScaledVector\(this\.lightDirection, lightDistance\)/);
+  assert.match(engine, /this\.renderer\.shadowMap\.needsUpdate = true/);
+  assert.match(jsx, /className="cad-orientation-light"/);
+  assert.match(jsx, /className="cad-light-from-view"/);
+  assert.match(jsx, /Iluminar desta vista/);
+  assert.match(jsx, /viewerRef\.current\?\.illuminateFromCurrentView\(\)/);
+  assert.match(css, /\.cad-orientation-light \.cad-nav-widget/);
+});
