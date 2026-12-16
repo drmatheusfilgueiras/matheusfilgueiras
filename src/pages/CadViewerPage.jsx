@@ -16,8 +16,6 @@ const SAMPLE_NAME = 'Exemplo de conjunto mecânico';
 const formatNumber = (number) => Number(number).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const fileSize = (bytes) => bytes ? (bytes / 1024 / 1024).toFixed(2).replace('.', ',') + ' MB' : 'Exemplo integrado';
 
-function Key({ children }) { return <kbd className="cad-key">{children}</kbd>; }
-
 export default function CadViewerPage() {
   const mountRef = useRef(null);
   const cubeRef = useRef(null);
@@ -464,16 +462,6 @@ export default function CadViewerPage() {
               <p className="cad-unit-note">{isStep ? 'O arquivo STEP é convertido para milímetros.' : 'STL e OBJ não definem unidade física. A unidade selecionada é interpretativa; a geometria não é redimensionada.'}</p>
               <div className="cad-transform-panel">
                 <span className="cad-property-label">TRANSFORMAR OBJETOS</span>
-                <div className="cad-selection-target" aria-live="polite">
-                  <span className="cad-property-label">SELEÇÃO ATUAL</span>
-                  <strong>{!selected?.length ? 'Nenhum objeto selecionado'
-                    : selected.length === 1 ? selected[0].name : selected.length + ' objetos selecionados'}</strong>
-                  {selected?.length > 1 && <small>{selected.map((part) => part.name).join(' · ')}</small>}
-                  <small>{selected?.length
-                    ? 'Clique em outra peça para substituir; Shift + clique para adicionar ou remover.'
-                    : 'Clique diretamente numa peça do modelo. Use Shift + clique para selecionar várias.'}</small>
-                  {!!selected?.length && <button type="button" className="cad-clear-selection" onClick={() => viewerRef.current?.selectParts([])}>Limpar seleção</button>}
-                </div>
                 <div className="cad-color-editor">
                   <span className="cad-property-label">COR DO OBJETO</span>
                   <div className="cad-color-choice">
@@ -566,12 +554,6 @@ export default function CadViewerPage() {
             </div>
           </div>
 
-          <div className="cad-sidebar-shortcuts">
-            <span className="cad-property-label">ATALHOS</span>
-            <div><span>Enquadrar o modelo</span><Key>F</Key></div>
-            <div><span>Vistas iso / frente / topo / direita</span><span><Key>1</Key> <Key>2</Key> <Key>3</Key> <Key>4</Key></span></div>
-            <div><span>Interromper medição</span><Key>Esc</Key></div>
-          </div>
           <div className="cad-inspector-help">
             <button type="button" onClick={() => setShowHelp(true)}><CircleHelp size={17}/> Ajuda e orientações</button>
           </div>
