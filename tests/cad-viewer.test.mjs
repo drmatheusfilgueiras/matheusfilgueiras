@@ -237,3 +237,20 @@ test('mouse-driven CAD transforms use Three.js manipulators, without numeric inp
   assert.doesNotMatch(jsx, /cad-transform-fields/);
   assert.doesNotMatch(jsx, /type="number"/);
 });
+
+test('click-selected mesh can be individually colored and transformed', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  const css = await read('src/pages/CadViewerPage.css');
+  assert.match(engine, /setPartColor\(id, hex\)/);
+  assert.match(engine, /setLayerColor\(layerId, hex\)/);
+  assert.match(engine, /setTransformTarget\('part', hit\.object\.userData\.cadPartId\)/);
+  assert.match(engine, /new THREE\.EdgesGeometry\(part\.object\.geometry/);
+  assert.match(engine, /const pivot = new THREE\.Group\(\)/);
+  assert.match(jsx, /type="color"/);
+  assert.match(jsx, /cad-color-palette/);
+  assert.match(jsx, /part:.*part\.id/);
+  assert.match(jsx, /OBJETO ATIVO/);
+  assert.match(css, /\.cad-selection-target/);
+  assert.match(css, /\.cad-color-palette/);
+});
