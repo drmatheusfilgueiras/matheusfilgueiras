@@ -499,12 +499,21 @@ export default function CadViewerPage() {
               </div>
             )}
             {error && <div className="cad-error" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Fechar aviso" type="button"><X size={17}/></button></div>}
-            <CadViewCube
-              cubeRef={cubeRef}
-              ready={ready && !busy}
-              onView={changeView}
-              onRotate={rotateView}
-            />
+            <div className="cad-orientation-light">
+              <CadViewCube
+                cubeRef={cubeRef}
+                ready={ready && !busy}
+                onView={changeView}
+                onRotate={rotateView}
+              />
+              <button type="button" className="cad-light-from-view"
+                disabled={!hasModel || busy || !ready}
+                title="Posicionar a luz principal a partir da vista atual"
+                onClick={() => viewerRef.current?.illuminateFromCurrentView()}>
+                <Sun size={13}/>
+                <span>Iluminar desta vista</span>
+              </button>
+            </div>
           </div>
 
         </main>
