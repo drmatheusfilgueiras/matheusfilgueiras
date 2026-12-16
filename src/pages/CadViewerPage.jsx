@@ -45,6 +45,8 @@ export default function CadViewerPage() {
   const [wireframe, setWireframe] = useState(false);
   const [background, setBackground] = useState('dark');
   const [showHelp, setShowHelp] = useState(false);
+  const [transformScope, setTransformScope] = useState('all');
+  const [transform, setTransform] = useState(null);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -54,7 +56,7 @@ export default function CadViewerPage() {
       .then(({ CadEngine }) => {
         if (cancelled || !mountRef.current) return;
         engine = new CadEngine(mountRef.current, {
-          onSelect: (part) => { if (!cancelled) setSelected(part); },
+          onSelect: (part) => { if (!cancelled) { setSelected(part); if (part) setTransformScope(part.layerId || 'all'); } },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onOrientation: (matrix) => {
             if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
@@ -108,21 +110,23 @@ export default function CadViewerPage() {
 
   const applyModel = useCallback((object, name, extension, fileBytes) => {
     if (!aliveRef.current || !viewerRef.current) return;
-    const info = viewerRef.current.loadModel(object);
+    const info = viewerRef.current.addModel(object, name);
     setFilename(name);
     setFormat(extension);
-    setBytes(fileBytes);
+    setBytes((old) => old + fileBytes);
     setModel(info);
     setSelected(null);
     setMeasurement(null);
     setMeasureMode(false);
     setUnit('mm');
+    setTransformScope(info.layers.at(-1)?.id || 'all');
+    setTransform(viewerRef.current.getTransform('layer', info.layers.at(-1)?.id));
     viewerRef.current.setMeasure(false);
     viewerRef.current.view('iso');
   }, []);
 
   const handleFile = useCallback(async (file) => {
-    if (!file || busy || !viewerRef.current) return;
+    if (!file || !viewerRef.current) return;
     setBusy(true);
     setError('');
     try {
@@ -143,7 +147,7 @@ export default function CadViewerPage() {
     } finally {
       if (aliveRef.current) setBusy(false);
     }
-  }, [applyModel, busy, readStep]);
+  }, [applyModel, readStep]);
 
   const loadDemo = useCallback(async () => {
     if (!viewerRef.current || busy) return;
@@ -185,6 +189,32 @@ export default function CadViewerPage() {
     viewerRef.current?.setMeasure(value);
     setMeasureMode(value);
     setMeasurement(null);
+  };
+  const updateScope = (scope) => {
+    setTransformScope(scope);
+    setTransform(viewerRef.current?.getTransform(scope === 'all' ? 'all' : 'layer', scope) || null);
+  };
+  const updateTransform = (kind, axis, raw) => {
+    const value = Number(raw);
+    const next = viewerRef.current?.setTransform(transformScope === 'all' ? 'all' : 'layer', transformScope, kind, axis, value);
+    if (next) {
+      setTransform(next);
+      setModel(viewerRef.current.modelInfo());
+    }
+  };
+  const updateOpacity = (id, value) => {
+    viewerRef.current?.setLayerOpacity(id, Number(value));
+    setModel(viewerRef.current?.modelInfo() || null);
+  };
+  const updateLayerVisibility = (id, visible) => {
+    viewerRef.current?.setLayerVisible(id, visible);
+    setModel(viewerRef.current?.modelInfo() || null);
+  };
+  const removeLayer = (id) => {
+    const next = viewerRef.current?.removeLayer(id) || null;
+    setModel(next);
+    updateScope('all');
+    if (!next) { setFilename(''); setBytes(0); setFormat(''); }
   };
   const setVisibility = (id, visible) => {
     viewerRef.current?.setPartVisible(id, visible);
@@ -243,14 +273,7 @@ export default function CadViewerPage() {
           </div>
         </div>
         <div className="cad-header-right">
-          <span className="cad-local-indicator"><span className="cad-status-dot" /> Processamento local</span>
-          <span className="cad-header-divider" />
-          <button type="button" className="cad-header-help" onClick={() => setShowHelp((old) => !old)} aria-expanded={showHelp}>
-            <CircleHelp size={17} /> Ajuda
-          </button>
-          <button className="cad-primary-button cad-header-open" onClick={openPicker} disabled={busyOrNotReady} type="button">
-            <FileUp size={17} /> Abrir modelo
-          </button>
+          {/* A importação e a ajuda ficam nos painéis laterais. */}
         </div>
       </header>
 
@@ -258,10 +281,11 @@ export default function CadViewerPage() {
         ref={fileInputRef}
         type="file"
         accept={FORMATS}
+        multiple
         aria-label="Selecionar arquivo CAD"
         className="sr-only"
         onChange={(event) => {
-          handleFile(event.target.files?.[0]);
+          Array.from(event.target.files || []).reduce((chain, file) => chain.then(() => handleFile(file)), Promise.resolve());
           event.target.value = '';
         }}
       />
@@ -279,14 +303,14 @@ export default function CadViewerPage() {
             onDrop={(event) => {
               event.preventDefault();
               setDragging(false);
-              handleFile(event.dataTransfer.files?.[0]);
+              Array.from(event.dataTransfer.files || []).reduce((chain, file) => chain.then(() => handleFile(file)), Promise.resolve());
             }}
           >
             <div className="cad-upload-icon">{busy ? <LoaderCircle className="cad-spin" size={23} /> : <UploadCloud size={23} />}</div>
-            <strong>{busy ? 'Processando modelo…' : 'Arraste seu arquivo aqui'}</strong>
+            <strong>{busy ? 'Processando modelo…' : 'Adicionar arquivos ou camadas'}</strong>
             <span>ou clique para selecionar</span>
             <div className="cad-ext-pills"><span>STL</span><span>OBJ</span><span>STEP / STP</span></div>
-            <small>Máximo de 80 MB · Sem envio ao servidor</small>
+            <small>STL, OBJ e STEP · Até 80 MB por arquivo</small>
           </div>
           <button type="button" className="cad-demo-button" onClick={loadDemo} disabled={busyOrNotReady}>
             <Box size={15} /> Carregar modelo de exemplo
@@ -300,27 +324,39 @@ export default function CadViewerPage() {
               <div className="cad-panel-empty">As peças e componentes aparecerão aqui após a importação.</div>
             ) : (
               <>
-                <div className="cad-tree-file"><ChevronDown size={15} /><FileBox size={17} /> <span title={filename}>{filename}</span></div>
-                {model.parts.map((part) => (
-                  <div key={part.id} className={'cad-tree-part' + (selected?.id === part.id ? ' cad-tree-selected' : '')}>
-                    <button type="button" className="cad-tree-name" onClick={() => viewerRef.current?.selectPart(part.id)} title={'Selecionar ' + part.name}>
-                      <Box size={15} /> <span>{part.name}</span>
-                    </button>
-                    <button
-                      type="button" className="cad-visibility"
-                      title={part.visible ? 'Ocultar peça' : 'Mostrar peça'}
-                      aria-label={(part.visible ? 'Ocultar ' : 'Mostrar ') + part.name}
-                      onClick={() => setVisibility(part.id, !part.visible)}
-                    >
-                      {part.visible ? <Eye size={16} /> : <EyeOff size={16} />}
-                    </button>
+                {model.layers.map((layer) => (
+                  <div className="cad-layer" key={layer.id}>
+                    <div className={'cad-tree-file' + (transformScope === layer.id ? ' cad-tree-selected' : '')}>
+                      <button type="button" className="cad-layer-name" title={layer.name} onClick={() => updateScope(layer.id)}>
+                        <Layers3 size={16} /><span>{layer.name}</span>
+                      </button>
+                      <button type="button" className="cad-visibility" title={layer.visible ? 'Ocultar camada' : 'Mostrar camada'} aria-label={(layer.visible ? 'Ocultar ' : 'Mostrar ') + layer.name} onClick={() => updateLayerVisibility(layer.id, !layer.visible)}>
+                        {layer.visible ? <Eye size={16}/> : <EyeOff size={16}/>}
+                      </button>
+                      <button type="button" className="cad-visibility" title="Remover camada" aria-label={'Remover ' + layer.name} onClick={() => removeLayer(layer.id)}><X size={15}/></button>
+                    </div>
+                    <div className="cad-layer-opacity">
+                      <label htmlFor={'opacity-' + layer.id}>Transparência</label>
+                      <input id={'opacity-' + layer.id} type="range" min="0" max="100" step="1" value={100 - layer.opacity} onChange={(event) => updateOpacity(layer.id, 100 - Number(event.target.value))} aria-label={'Transparência de ' + layer.name} />
+                      <output>{100 - layer.opacity}%</output>
+                    </div>
+                    {model.parts.filter((part) => part.layerId === layer.id).map((part) => (
+                      <div key={part.id} className={'cad-tree-part' + (selected?.id === part.id ? ' cad-tree-selected' : '')}>
+                        <button type="button" className="cad-tree-name" onClick={() => { viewerRef.current?.selectPart(part.id); updateScope(layer.id); }} title={'Selecionar ' + part.name}>
+                          <Box size={15}/><span>{part.name}</span>
+                        </button>
+                        <button type="button" className="cad-visibility" title={part.visible ? 'Ocultar peça' : 'Mostrar peça'} aria-label={(part.visible ? 'Ocultar ' : 'Mostrar ') + part.name} onClick={() => setVisibility(part.id, !part.visible)}>
+                          {part.visible ? <Eye size={16}/> : <EyeOff size={16}/>}
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </>
             )}
           </div>
 
-          <div className="cad-sidebar-note"><span className="cad-note-dot" /> Visualização somente leitura</div>
+
         </aside>
 
         <main className="cad-main">
@@ -371,6 +407,7 @@ export default function CadViewerPage() {
               <button type="button" title="Medir distância" aria-label="Medir distância" aria-pressed={measureMode} disabled={!hasModel} onClick={() => { setInspectorCollapsed(false); changeMeasure(!measureMode); }}><Ruler size={19}/></button>
               <button type="button" title="Opções de exibição" aria-label="Abrir opções de exibição" onClick={() => setInspectorCollapsed(false)}><Monitor size={19}/></button>
               <button type="button" title="Salvar imagem PNG" aria-label="Salvar imagem PNG" disabled={!hasModel} onClick={saveScreenshot}><Download size={19}/></button>
+              <button type="button" title="Ajuda" aria-label="Abrir ajuda" onClick={() => setShowHelp(true)}><CircleHelp size={19}/></button>
             </div>
           ) : (
             <>
@@ -392,10 +429,10 @@ export default function CadViewerPage() {
             <div className="cad-panel-empty cad-inspector-empty">Abra um modelo para visualizar as suas dimensões e propriedades geométricas.</div>
           ) : (
             <div className="cad-properties">
-              <span className="cad-property-label">ARQUIVO</span>
-              <strong className="cad-file-name">{filename}</strong>
+              <span className="cad-property-label">CONJUNTO DE MODELOS</span>
+              <strong className="cad-file-name">{model.layers.length} {model.layers.length === 1 ? 'camada carregada' : 'camadas carregadas'}</strong>
               <div className="cad-properties-grid">
-                <div><span>FORMATO</span><strong>{format.toUpperCase()}</strong></div>
+                <div><span>CAMADAS</span><strong>{model.layers.length}</strong></div>
                 <div><span>TAMANHO</span><strong>{fileSize(bytes)}</strong></div>
                 <div><span>COMPONENTES</span><strong>{formatNumber(model.parts.length)}</strong></div>
                 <div><span>TRIÂNGULOS</span><strong>{formatNumber(model.triangles)}</strong></div>
@@ -412,6 +449,34 @@ export default function CadViewerPage() {
                 ))}
               </div>
               <p className="cad-unit-note">{isStep ? 'O arquivo STEP é convertido para milímetros.' : 'STL e OBJ não definem unidade física. A unidade selecionada é interpretativa; a geometria não é redimensionada.'}</p>
+              <div className="cad-transform-panel">
+                <span className="cad-property-label">TRANSFORMAR OBJETOS</span>
+                <label htmlFor="cad-transform-target">APLICAR EM</label>
+                <select id="cad-transform-target" value={transformScope} onChange={(event) => updateScope(event.target.value)}>
+                  <option value="all">Todo o conjunto</option>
+                  {model.layers.map((layer) => <option key={layer.id} value={layer.id}>{layer.name}</option>)}
+                </select>
+                {transform && [
+                  ['position', 'POSIÇÃO', 'Unidades'],
+                  ['rotation', 'ORIENTAÇÃO', 'Graus'],
+                  ['scale', 'ESCALA', 'Fator'],
+                ].map(([kind, label, unitLabel]) => (
+                  <div className="cad-transform-group" key={kind}>
+                    <span>{label} <small>{unitLabel}</small></span>
+                    <div className="cad-transform-fields">
+                      {['X', 'Y', 'Z'].map((axis, i) => (
+                        <label key={axis}>{axis}
+                          <input type="number" step={kind === 'scale' ? '0.1' : '1'} min={kind === 'scale' ? '0.001' : undefined}
+                            value={Number(transform[kind][i].toFixed(3))}
+                            onChange={(event) => updateTransform(kind, i, event.target.value)}
+                            aria-label={label + ' ' + axis} />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <p className="cad-unit-note">Altere individualmente cada camada ou transforme o conjunto. A escala 1 corresponde ao tamanho original.</p>
+              </div>
               {selected && <div className="cad-selection"><span className="cad-property-label">PEÇA SELECIONADA</span><strong>{selected.name}</strong><small>{formatNumber(selected.triangles)} triângulos</small><button type="button" onClick={() => viewerRef.current?.selectPart(null)}>Limpar seleção</button></div>}
               {measureMode && (
                 <div className="cad-measure-result">
@@ -461,6 +526,9 @@ export default function CadViewerPage() {
             </div>
           </div>
 
+          <div className="cad-inspector-help">
+            <button type="button" onClick={() => setShowHelp(true)}><CircleHelp size={17}/> Ajuda e orientações</button>
+          </div>
           <div className="cad-sidebar-shortcuts">
             <span className="cad-property-label">ATALHOS</span>
             <div><span>Enquadrar o modelo</span><Key>F</Key></div>
@@ -482,13 +550,15 @@ export default function CadViewerPage() {
               <li><strong>Girar:</strong> arraste com o botão esquerdo.</li>
               <li><strong>Panorâmica:</strong> arraste com o botão direito ou Shift + botão esquerdo.</li>
               <li><strong>Zoom:</strong> utilize a roda do mouse ou o gesto de pinça.</li>
+              <li><strong>Camadas:</strong> importe vários arquivos, ajuste a transparência pelo controle deslizante e oculte ou remova cada camada.</li>
+              <li><strong>Transformar:</strong> em Propriedades, escolha uma camada ou o conjunto e altere posição, orientação e escala em X, Y e Z.</li>
               <li><strong>Peças:</strong> clique em uma peça para selecioná-la; o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
               <li><strong>STEP:</strong> a primeira conversão baixa o módulo OpenCascade/WebAssembly. Os modelos são triangulados apenas para exibição.</li>
             </ul>
-            <p className="cad-help-disclaimer">Visualização somente leitura. Não edita o STL, o OBJ ou a geometria paramétrica de arquivos STEP. Arquivos OBJ com texturas externas (.mtl) são apresentados sem essas texturas.</p>
+            <p className="cad-help-disclaimer">As transformações são aplicadas aos objetos na visualização, preservando os arquivos originais e sem alterar a geometria paramétrica de arquivos STEP. Arquivos OBJ com texturas externas (.mtl) são apresentados sem essas texturas.</p>
             <button className="cad-primary-button" type="button" onClick={() => setShowHelp(false)}><Check size={17}/> Entendi</button>
           </section>
         </div>
