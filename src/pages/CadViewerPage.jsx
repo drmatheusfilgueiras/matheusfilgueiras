@@ -4,7 +4,7 @@ import {
   ArrowLeft, Box, Check, ChevronDown, CircleHelp, Crosshair, Download,
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
-  Scan, Sun, UploadCloud, X,
+  Scan, Scissors, Sun, UploadCloud, X,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -47,6 +47,8 @@ export default function CadViewerPage() {
   const PALETTE = ['#d7e4f2', '#f1f5f9', '#f2c6b8', '#e7a6b8', '#e7d494', '#a7c9bc', '#93bde5', '#6f7e96'];
   const [transformMode, setTransformMode] = useState(null);
   const [uniformScale, setUniformScale] = useState(true);
+  const [sectionMode, setSectionMode] = useState(false);
+  const [sectionCuts, setSectionCuts] = useState({ top: 0, bottom: 0, left: 0, right: 0 });
 
   useEffect(() => {
     aliveRef.current = true;
@@ -207,6 +209,21 @@ export default function CadViewerPage() {
     if (next && measureMode) changeMeasure(false);
     viewerRef.current?.setTransformMode(next);
     setTransformMode(next);
+  };
+  const toggleSection = () => {
+    const next = !sectionMode;
+    viewerRef.current?.setSectionEnabled(next);
+    if (next && measureMode) changeMeasure(false);
+    setSectionMode(next);
+  };
+  const changeSectionCut = (side, value) => {
+    const next = Number(value);
+    viewerRef.current?.setSectionCut(side, next);
+    setSectionCuts((previous) => ({ ...previous, [side]: next }));
+  };
+  const resetSection = () => {
+    viewerRef.current?.resetSectionCuts();
+    setSectionCuts({ top: 0, bottom: 0, left: 0, right: 0 });
   };
   const changeUniformScale = () => {
     const next = !uniformScale;
@@ -396,6 +413,34 @@ export default function CadViewerPage() {
                 <span>Interpretando a geometria localmente…</span>
               </div>
             )}
+            {sectionMode && hasModel && (
+              <div className="cad-section-overlay" aria-label="Controles de recorte 3D">
+                {sectionCuts.top > 0 && <div className="cad-section-guide cad-section-guide-horizontal" style={{ top: sectionCuts.top + '%' }}/>}
+                {sectionCuts.bottom > 0 && <div className="cad-section-guide cad-section-guide-horizontal" style={{ bottom: sectionCuts.bottom + '%' }}/>}
+                {sectionCuts.left > 0 && <div className="cad-section-guide cad-section-guide-vertical" style={{ left: sectionCuts.left + '%' }}/>}
+                {sectionCuts.right > 0 && <div className="cad-section-guide cad-section-guide-vertical" style={{ right: sectionCuts.right + '%' }}/>}
+                <label className="cad-section-slider cad-section-top" title="Recortar de cima para baixo">
+                  <span>CIMA</span>
+                  <input type="range" min="0" max="100" value={sectionCuts.top}
+                    onChange={(event) => changeSectionCut('top', event.target.value)} aria-label="Recortar a partir de cima"/>
+                </label>
+                <label className="cad-section-slider cad-section-bottom" title="Recortar de baixo para cima">
+                  <span>BAIXO</span>
+                  <input type="range" min="0" max="100" value={sectionCuts.bottom}
+                    onChange={(event) => changeSectionCut('bottom', event.target.value)} aria-label="Recortar a partir de baixo"/>
+                </label>
+                <label className="cad-section-slider cad-section-left" title="Recortar da esquerda para a direita">
+                  <span>ESQUERDA</span>
+                  <input type="range" min="0" max="100" value={sectionCuts.left}
+                    onChange={(event) => changeSectionCut('left', event.target.value)} aria-label="Recortar a partir da esquerda"/>
+                </label>
+                <label className="cad-section-slider cad-section-right" title="Recortar da direita para a esquerda">
+                  <span>DIREITA</span>
+                  <input type="range" min="0" max="100" value={sectionCuts.right}
+                    onChange={(event) => changeSectionCut('right', event.target.value)} aria-label="Recortar a partir da direita"/>
+                </label>
+              </div>
+            )}
             {error && <div className="cad-error" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Fechar aviso" type="button"><X size={17}/></button></div>}
             <CadViewCube
               cubeRef={cubeRef}
@@ -434,6 +479,9 @@ export default function CadViewerPage() {
                   <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Vista isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
                   <button type="button" onClick={() => changeMeasure(!measureMode)} disabled={!hasModel} className={measureMode ? 'cad-tool-active' : ''} aria-pressed={measureMode} title="Medir entre dois pontos"><Ruler size={17}/><span>Medir</span></button>
                   <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Salvar captura PNG"><Download size={17}/><span>Capturar</span></button>
+                  <button type="button" onClick={toggleSection} disabled={!hasModel}
+                    className={sectionMode ? 'cad-tool-active' : ''} aria-pressed={sectionMode}
+                    title="Inspecionar o interior sem modificar a geometria"><Scissors size={17}/><span>Recorte</span></button>
                 </div>
               </div>
           {!hasModel ? (
@@ -452,6 +500,13 @@ export default function CadViewerPage() {
                 ))}
               </div>
               <p className="cad-unit-note">{isStep ? 'O arquivo STEP é convertido para milímetros.' : 'STL e OBJ não definem unidade física. A unidade selecionada é interpretativa; a geometria não é redimensionada.'}</p>
+              {sectionMode && (
+                <div className="cad-section-properties">
+                  <span className="cad-property-label">RECORTE ATIVO</span>
+                  <p className="cad-unit-note">Deslize os controles nas bordas da visualização para revelar o interior do modelo. O recorte acompanha a câmera e não modifica o arquivo.</p>
+                  <button type="button" onClick={resetSection} className="cad-section-reset">Restaurar recorte</button>
+                </div>
+              )}
               <div className="cad-transform-panel">
                 <span className="cad-property-label">TRANSFORMAR OBJETOS</span>
                 <div className="cad-color-editor">
@@ -572,6 +627,7 @@ export default function CadViewerPage() {
               <li><strong>Cores:</strong> aplique uma cor personalizada ou uma cor rápida a todas as peças selecionadas.</li>
               <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
+              <li><strong>Recorte:</strong> ative em Propriedades e deslize os quatro controles nas bordas do canvas. É uma inspeção visual não destrutiva; as superfícies abertas não são tampadas.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
               <li><strong>STEP:</strong> a primeira conversão baixa o módulo OpenCascade/WebAssembly. Os modelos são triangulados apenas para exibição.</li>
