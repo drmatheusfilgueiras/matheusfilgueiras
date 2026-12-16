@@ -315,7 +315,7 @@ test('two camera-aligned section planes clip models from bottom and left', async
   assert.match(engine, /material\.clippingPlanes = this\.sectionPlanes/);
   for (const side of ['bottom', 'left']) {
     assert.match(jsx, new RegExp('cad-section-' + (side === 'bottom' ? 'right' : 'bottom')));
-    assert.match(jsx, new RegExp("changeSectionCut\\\\('" + side + "'"));
+    assert.match(jsx, new RegExp("changeSectionCut\\('" + side + "'"));
   }
   assert.doesNotMatch(jsx, /cad-section-top|cad-section-left/);
   assert.match(engine, /Array\.from\(\{ length: 2 \}/);
