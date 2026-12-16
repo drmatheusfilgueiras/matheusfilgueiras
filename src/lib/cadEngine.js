@@ -680,10 +680,9 @@ export class CadEngine {
     this.controls.removeEventListener('change', this.onControlsChange);
     this.controls.removeEventListener('start', this.onControlStart);
     this.controls.dispose();
-    this.transformControls.detach();
+    this.clearModel();
     this.transformControls.dispose();
     this.scene.remove(this.transformHelper);
-    this.clearModel();
     disposeMesh(this.grid);
     disposeMesh(this.axes);
     disposeMesh(this.shadowFloor);
