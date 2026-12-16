@@ -290,3 +290,13 @@ test('properties omit assembly summary while preserving dimensions and edit tool
   assert.match(jsx, /COR DO OBJETO/);
   assert.match(jsx, /TRANSFORMAR OBJETOS/);
 });
+
+test('selected dental meshes never display hidden internal edges or wireframe helpers', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  assert.match(engine, /this\.edgesVisible && !this\.selectedIds\.has\(object\.userData\.cadPartId\)/);
+  assert.match(engine, /depthTest: true, depthWrite: false/);
+  assert.match(engine, /this\.updateEdges\(\);\s*this\.selected = chosen/);
+  assert.match(engine, /material\.wireframe = false/);
+  assert.match(engine, /mat\.wireframe = this\.wireframe && !this\.selectedIds\.has/);
+  assert.doesNotMatch(engine, /new THREE\.LineBasicMaterial\(\{[^}]*depthTest: false/);
+});
