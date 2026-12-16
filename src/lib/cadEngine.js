@@ -616,6 +616,7 @@ export class CadEngine {
   }
 
   setSectionCut(side, amount) {
+    this.clearAnalysis();
     if (!['left', 'bottom'].includes(side)) return;
     const before = this.captureState();
     const next = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
@@ -628,6 +629,7 @@ export class CadEngine {
   }
 
   resetSectionCuts() {
+    this.clearAnalysis();
     const before = this.captureState();
     this.sectionCuts = { left: 0, bottom: 0 };
     this.sectionBasis = null;
