@@ -6,8 +6,6 @@ const MAX_TRIANGLES = 120000;
 const MAX_VERTICES = 150000;
 const MAX_SAMPLES = 180;
 const ANALYSIS_DIRECTION = new THREE.Vector3(0.763, 0.429, 0.486).normalize();
-const _vertex = new THREE.Vector3();
-const _normal = new THREE.Vector3();
 
 function faceCount(mesh) {
   const g = mesh.geometry;
