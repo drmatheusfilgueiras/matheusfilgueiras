@@ -69,6 +69,14 @@ export class CadEngine {
     this.dragBefore = null;
     this.historyLimit = 60;
     this.gestureBefore = null;
+    this.originalPartTransforms = new Map();
+    this.transformReadout = document.createElement('div');
+    this.transformReadout.className = 'cad-transform-readout';
+    this.transformReadout.setAttribute('aria-live', 'off');
+    this.transformReadout.hidden = true;
+    container.appendChild(this.transformReadout);
+    this.readoutActive = false;
+    this.readoutWorldPosition = new THREE.Vector3();
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -133,6 +141,8 @@ export class CadEngine {
       this.transformDragging = !!event.value;
       this.controls.enabled = !event.value;
       if (event.value) {
+        this.readoutActive = true;
+        this.updateTransformReadout();
         this.dragBefore = this.captureState();
         if (this.selectedIds.size > 1 && this.transformControls.object === this.groupPivot) {
           this.groupPivot.updateMatrixWorld(true);
@@ -146,6 +156,8 @@ export class CadEngine {
         }
         this.scaleDragStart = this.transformControls.object?.scale.clone() || null;
       } else {
+        this.readoutActive = false;
+        this.transformReadout.hidden = true;
         if (this.dragBefore) this.recordChange(this.dragBefore);
         this.dragBefore = null;
         this.scaleDragStart = null;
@@ -165,6 +177,7 @@ export class CadEngine {
         object.scale.copy(initial).multiplyScalar(ratio);
       }
       if (this.groupDrag && object === this.groupPivot) this.applyGroupTransform();
+      this.updateTransformReadout();
       // The geometry remains untouched; only the selected parts move.
       this.clearMeasurement();
       this.callbacks.onTransformChange?.(this.modelInfo());
@@ -232,6 +245,7 @@ export class CadEngine {
       if (this.cameraMotion) this.advanceCameraMotion();
       else this.controls.update();
       if (this.sectionEnabled) this.updateSectionPlanes();
+      this.positionTransformReadout();
       this.renderer.render(this.scene, this.camera);
     });
     this.notifyOrientation();
@@ -306,6 +320,9 @@ export class CadEngine {
     this.redoStack = [];
     this.dragBefore = null;
     this.gestureBefore = null;
+    this.originalPartTransforms.clear();
+    this.readoutActive = false;
+    this.transformReadout.hidden = true;
     this.clearMeasurement();
     this.selectParts([]);
     if (this.model) {
@@ -385,6 +402,9 @@ export class CadEngine {
       }
       const part = { id, layerId, name: object.name, triangles: trianglesIn(object), object, pivot };
       this.parts.push(part);
+      this.originalPartTransforms.set(id, {
+        position: pivot.position.clone(), quaternion: pivot.quaternion.clone(), scale: pivot.scale.clone(),
+      });
       return part;
     });
     const layer = { id: layerId, name, group: layerGroup, opacity: 100, visible: true, parts: layerParts };
@@ -488,6 +508,14 @@ export class CadEngine {
       restoreTransform(layer.group, state.transform);
       this.setLayerOpacity(layer.id, state.opacity);
       layer.deleted = state.deleted;
+    }
+    const knownPartIds = new Set(snapshot.parts.map((entry) => entry.id));
+    for (const part of this.parts) {
+      if (!knownPartIds.has(part.id)) {
+        // A duplicated mesh added after this snapshot must disappear on undo.
+        part.deleted = true;
+        part.object.visible = false;
+      }
     }
     for (const state of snapshot.parts) {
       const part = this.parts.find((item) => item.id === state.id);
@@ -713,6 +741,116 @@ export class CadEngine {
     else this.setTransformTarget('none', '');
     // Free move is always available in the center; constrained arrows follow XYZ.
     this.renderer.domElement.style.cursor = this.measureMode ? 'crosshair' : 'grab';
+  }
+
+  updateTransformReadout() {
+    if (!this.readoutActive || !this.transformMode || !this.transformControls.object) return;
+    const target = this.transformControls.object;
+    const selected = this.parts.filter((part) => this.selectedIds.has(part.id));
+    if (!selected.length) return;
+    const fmt = (value, digits = 2) => (Math.abs(value) < 1e-8 ? 0 : value).toLocaleString('pt-BR', {
+      minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'exceptZero',
+    });
+    let caption = '';
+    if (selected.length === 1) {
+      const pivot = selected[0].pivot;
+      const baseline = this.originalPartTransforms.get(selected[0].id);
+      if (!baseline) return;
+      if (this.transformMode === 'translate') {
+        const original = baseline.position.clone();
+        const delta = pivot.position.clone().sub(original);
+        caption = 'Δ posição  X ' + fmt(delta.x) + '  Y ' + fmt(delta.y) + '  Z ' + fmt(delta.z);
+      } else if (this.transformMode === 'rotate') {
+        const delta = pivot.quaternion.clone().multiply(baseline.quaternion.clone().invert());
+        const euler = new THREE.Euler().setFromQuaternion(delta, 'XYZ');
+        caption = 'Δ rotação  X ' + fmt(THREE.MathUtils.radToDeg(euler.x), 1) + '°  Y '
+          + fmt(THREE.MathUtils.radToDeg(euler.y), 1) + '°  Z ' + fmt(THREE.MathUtils.radToDeg(euler.z), 1) + '°';
+      } else {
+        const ratios = pivot.scale.clone().divide(baseline.scale);
+        caption = 'Escala  X ' + fmt(ratios.x * 100, 1) + '%  Y ' + fmt(ratios.y * 100, 1)
+          + '%  Z ' + fmt(ratios.z * 100, 1) + '%';
+      }
+    } else if (this.transformMode === 'translate' && this.groupDrag) {
+      const initial = new THREE.Vector3().setFromMatrixPosition(this.groupDrag.initial);
+      const delta = this.groupPivot.position.clone().sub(initial);
+      caption = 'Δ grupo  X ' + fmt(delta.x) + '  Y ' + fmt(delta.y) + '  Z ' + fmt(delta.z);
+    } else if (this.groupDrag) {
+      const before = new THREE.Vector3(), beforeQuat = new THREE.Quaternion(), beforeScale = new THREE.Vector3();
+      this.groupDrag.initial.decompose(before, beforeQuat, beforeScale);
+      if (this.transformMode === 'rotate') {
+        const change = this.groupPivot.quaternion.clone().multiply(beforeQuat.invert());
+        const angle = 2 * Math.acos(THREE.MathUtils.clamp(Math.abs(change.w), -1, 1));
+        caption = 'Δ rotação do grupo  ' + fmt(THREE.MathUtils.radToDeg(angle), 1) + '°';
+      } else {
+        caption = 'Escala do grupo  ' + fmt(this.groupPivot.scale.x / beforeScale.x * 100, 1) + '%';
+      }
+    }
+    this.transformReadout.textContent = caption;
+    this.transformReadout.hidden = !caption;
+    target.updateWorldMatrix(true, false);
+    this.readoutWorldPosition.setFromMatrixPosition(target.matrixWorld);
+    this.positionTransformReadout();
+  }
+
+  positionTransformReadout() {
+    if (!this.readoutActive || this.transformReadout.hidden) return;
+    const point = this.readoutWorldPosition.clone().project(this.camera);
+    if (point.z < -1 || point.z > 1) { this.transformReadout.hidden = true; return; }
+    const x = (point.x * 0.5 + 0.5) * this.container.clientWidth;
+    const y = (-point.y * 0.5 + 0.5) * this.container.clientHeight;
+    this.transformReadout.style.left = THREE.MathUtils.clamp(x, 88, Math.max(88, this.container.clientWidth - 88)) + 'px';
+    this.transformReadout.style.top = THREE.MathUtils.clamp(y - 66, 12, Math.max(12, this.container.clientHeight - 35)) + 'px';
+  }
+
+  duplicatePart(id) {
+    const source = this.parts.find((part) => part.id === String(id) && !part.deleted);
+    if (!source) return null;
+    const before = this.captureState();
+    const newId = String(this.nextPartId++);
+    const pivot = new THREE.Group();
+    pivot.name = 'Pivô · ' + source.name + ' (cópia)';
+    pivot.position.copy(source.pivot.position);
+    pivot.quaternion.copy(source.pivot.quaternion);
+    pivot.scale.copy(source.pivot.scale);
+    source.pivot.parent.add(pivot);
+    const mesh = source.object.clone(false);
+    mesh.geometry = source.object.geometry.clone();
+    mesh.material = Array.isArray(source.object.material)
+      ? source.object.material.map((material) => material.clone())
+      : source.object.material.clone();
+    mesh.userData = { ...source.object.userData, cadPartId: newId, cadEdges: null };
+    mesh.name = source.name + ' (cópia)';
+    mesh.visible = true;
+    for (const mat of materialsOf(mesh)) {
+      const original = mat.userData?.cadSelectionEmissive;
+      if (original && mat.emissive) {
+        mat.emissive.copy(original.color);
+        mat.emissiveIntensity = original.intensity;
+        delete mat.userData.cadSelectionEmissive;
+      }
+    }
+    mesh.position.copy(source.object.position);
+    mesh.quaternion.copy(source.object.quaternion);
+    mesh.scale.copy(source.object.scale);
+    pivot.add(mesh);
+    const bounds = this.visibleBounds();
+    const offset = Math.max(bounds.getSize(new THREE.Vector3()).length() * .025, .01);
+    // Small lateral offset makes the duplicate discernible and independently selectable.
+    pivot.position.x += offset;
+    const part = { id: newId, layerId: source.layerId, name: mesh.name,
+      triangles: trianglesIn(mesh), object: mesh, pivot };
+    this.parts.push(part);
+    this.layers.find((layer) => layer.id === source.layerId).parts.push(part);
+    this.originalPartTransforms.set(newId, {
+      position: pivot.position.clone(), quaternion: pivot.quaternion.clone(), scale: pivot.scale.clone(),
+    });
+    if (this.sectionEnabled) this.applySectionMaterials();
+    this.selectParts([newId]);
+    this.refreshBounds();
+    this.recordChange(before);
+    const info = this.modelInfo();
+    this.callbacks.onTransformChange?.(info);
+    return info;
   }
 
   setPrecisionSnap(enabled) {
@@ -1119,6 +1257,7 @@ export class CadEngine {
     disposeMesh(this.shadowFloor);
     this.keyLight.shadow.dispose();
     this.renderer.dispose();
+    this.transformReadout.remove();
     this.renderer.domElement.remove();
   }
 }
