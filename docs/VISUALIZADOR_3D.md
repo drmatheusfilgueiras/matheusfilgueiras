@@ -16,7 +16,9 @@ O módulo STEP é solicitado somente quando necessário. Não há conversão por
 - Seleção múltipla ou arrastar vários arquivos, modelo de exemplo e limite de 80 MB por arquivo.
 - Sobreposição de arquivos em camadas independentes, cada uma com seleção, visibilidade, remoção e controle deslizante de transparência (0–100%).
 - Manipuladores no próprio canvas para mover (setas por eixo e arraste central orientado pela câmera), girar (anéis coloridos por eixo) e redimensionar (alças); seleção por camada ou conjunto, sem campos numéricos.
-- Cadeado de escala proporcional ativado inicialmente; desativado, os eixos podem ser redimensionados independentemente. Arrastar um manipulador desativa temporariamente a órbita da câmera.
+- Cadeado de escala proporcional ativado inicialmente; desativado, os eixos podem ser redimensionados independentemente.
+- Clique direto em uma malha para selecioná-la e destacá-la com contorno azul, com identificação do alvo na barra de propriedades. Posição, rotação e escala passam a operar na peça selecionada; a barra também permite selecionar a camada ou o conjunto.
+- Seletor nativo de cor e paleta de cores rápidas para modificar a aparência de uma peça, camada ou conjunto sem alterar os arquivos originais. Arrastar um manipulador desativa temporariamente a órbita da câmera.
 - Alinhamento inicial pelo centro geométrico de cada arquivo, mantendo a geometria original e permitindo ajustes relativos.
 - Rotação, zoom, panorâmica, enquadramento e modos perspectiva/ortográfico.
 - Vistas isométrica, frente, trás, topo, base, esquerda e direita.
