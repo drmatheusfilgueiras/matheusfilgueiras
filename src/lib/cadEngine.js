@@ -59,8 +59,8 @@ export class CadEngine {
     this.transformDragging = false;
     this.scaleDragStart = null;
     this.sectionEnabled = false;
-    this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
-    this.sectionPlanes = Array.from({ length: 4 }, () => new THREE.Plane());
+    this.sectionCuts = { left: 0, bottom: 0 };
+    this.sectionPlanes = Array.from({ length: 2 }, () => new THREE.Plane());
     this.sectionMaterials = new Map();
     this.undoStack = [];
     this.redoStack = [];
@@ -117,6 +117,17 @@ export class CadEngine {
     this.transformHelper.visible = false;
     this.scene.add(this.transformHelper);
     this.transformControls.setSize(0.85);
+    this.snapActive = false;
+    this.onModifierDown = (event) => {
+      if (event.key === 'Shift') this.setPrecisionSnap(true);
+    };
+    this.onModifierUp = (event) => {
+      if (event.key === 'Shift') this.setPrecisionSnap(false);
+    };
+    this.onWindowBlur = () => this.setPrecisionSnap(false);
+    window.addEventListener('keydown', this.onModifierDown);
+    window.addEventListener('keyup', this.onModifierUp);
+    window.addEventListener('blur', this.onWindowBlur);
     this.transformControls.addEventListener('dragging-changed', (event) => {
       this.transformDragging = !!event.value;
       this.controls.enabled = !event.value;
@@ -288,7 +299,7 @@ export class CadEngine {
   clearModel() {
     this.restoreSectionMaterials();
     this.sectionEnabled = false;
-    this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
+    this.sectionCuts = { left: 0, bottom: 0 };
     this.undoStack = [];
     this.redoStack = [];
     this.dragBefore = null;
@@ -544,7 +555,7 @@ export class CadEngine {
   }
 
   setSectionCut(side, amount) {
-    if (!['top', 'bottom', 'left', 'right'].includes(side)) return;
+    if (!['left', 'bottom'].includes(side)) return;
     const before = this.captureState();
     this.sectionCuts[side] = THREE.MathUtils.clamp(Number(amount) || 0, 0, 100);
     if (this.sectionEnabled) this.updateSectionPlanes();
@@ -553,7 +564,7 @@ export class CadEngine {
 
   resetSectionCuts() {
     const before = this.captureState();
-    this.sectionCuts = { top: 0, bottom: 0, left: 0, right: 0 };
+    this.sectionCuts = { left: 0, bottom: 0 };
     if (this.sectionEnabled) this.updateSectionPlanes();
     this.recordChange(before);
   }
@@ -587,7 +598,7 @@ export class CadEngine {
 
   updateSectionPlanes() {
     if (!this.sectionEnabled || !this.model) return;
-    // Screen-space sectioning follows the camera, including its orientation.
+    // Screen-space sectioning follows the camera; each slider controls exactly one plane.
     this.camera.updateMatrixWorld();
     const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
     const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
@@ -606,17 +617,14 @@ export class CadEngine {
       minX = Math.min(minX, u); maxX = Math.max(maxX, u);
       minY = Math.min(minY, v); maxY = Math.max(maxY, v);
     });
-    // Three.js discards the positive side of each clipping plane.
-    // Zero cuts sit just outside the bounds to avoid clipping surface triangles.
+    // Three.js clips the negative half-space (Plane.distanceToPoint < 0).
+    // Keep the positive side of each plane: x >= left and y >= bottom.
+    // At zero the planes remain outside the visible bounds.
     const epsilon = Math.max(maxX - minX, maxY - minY, 1) * 0.0001;
-    const left = minX - epsilon + (maxX - minX + 2 * epsilon) * this.sectionCuts.left / 100;
-    const rightLimit = maxX + epsilon - (maxX - minX + 2 * epsilon) * this.sectionCuts.right / 100;
-    const bottom = minY - epsilon + (maxY - minY + 2 * epsilon) * this.sectionCuts.bottom / 100;
-    const top = maxY + epsilon - (maxY - minY + 2 * epsilon) * this.sectionCuts.top / 100;
-    this.sectionPlanes[0].setFromNormalAndCoplanarPoint(right.clone().negate(), right.clone().multiplyScalar(left));
-    this.sectionPlanes[1].setFromNormalAndCoplanarPoint(right, right.clone().multiplyScalar(rightLimit));
-    this.sectionPlanes[2].setFromNormalAndCoplanarPoint(up.clone().negate(), up.clone().multiplyScalar(bottom));
-    this.sectionPlanes[3].setFromNormalAndCoplanarPoint(up, up.clone().multiplyScalar(top));
+    const leftCut = minX - epsilon + (maxX - minX + 2 * epsilon) * this.sectionCuts.left / 100;
+    const bottomCut = minY - epsilon + (maxY - minY + 2 * epsilon) * this.sectionCuts.bottom / 100;
+    this.sectionPlanes[0].setFromNormalAndCoplanarPoint(right, right.clone().multiplyScalar(leftCut));
+    this.sectionPlanes[1].setFromNormalAndCoplanarPoint(up, up.clone().multiplyScalar(bottomCut));
   }
 
   refreshBounds() {
@@ -679,6 +687,13 @@ export class CadEngine {
     else this.setTransformTarget('none', '');
     // Free move is always available in the center; constrained arrows follow XYZ.
     this.renderer.domElement.style.cursor = this.measureMode ? 'crosshair' : 'grab';
+  }
+
+  setPrecisionSnap(enabled) {
+    this.snapActive = Boolean(enabled);
+    this.transformControls.setTranslationSnap(this.snapActive ? 0.1 : null);
+    this.transformControls.setRotationSnap(this.snapActive ? THREE.MathUtils.degToRad(10) : null);
+    this.transformControls.setScaleSnap(this.snapActive ? 0.1 : null);
   }
 
   setUniformScale(locked) {
@@ -1066,6 +1081,9 @@ export class CadEngine {
     this.controls.removeEventListener('change', this.onControlsChange);
     this.controls.removeEventListener('start', this.onControlStart);
     this.controls.dispose();
+    window.removeEventListener('keydown', this.onModifierDown);
+    window.removeEventListener('keyup', this.onModifierUp);
+    window.removeEventListener('blur', this.onWindowBlur);
     this.clearModel();
     this.transformControls.dispose();
     this.scene.remove(this.transformHelper);
