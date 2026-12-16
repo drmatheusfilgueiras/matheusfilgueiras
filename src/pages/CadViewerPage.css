@@ -479,3 +479,23 @@
   box-shadow: 0 5px 12px rgba(0,0,0,.26);
 }
 .cad-dimension-label[hidden] { display: none !important; }
+
+/* Compact camera-light action sits immediately below the orientation cube. */
+.cad-orientation-light {
+  position: absolute; right: 18px; bottom: 18px; z-index: 8;
+  width: 150px; display: flex; flex-direction: column; align-items: center; gap: 7px;
+}
+.cad-orientation-light .cad-nav-widget {
+  position: relative; right: auto; bottom: auto; flex: 0 0 auto;
+}
+.cad-light-from-view {
+  width: 100%; min-height: 30px; padding: 7px 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid rgba(150,194,237,.33); border-radius: 9px;
+  background: rgba(21,36,53,.85); color: #d3e8fa;
+  backdrop-filter: blur(10px); font-size: 10px; font-weight: 700;
+  white-space: nowrap; transition: background .15s, border-color .15s;
+}
+.cad-light-from-view:hover:not(:disabled) { background: rgba(35,70,108,.95); border-color: #80bce9; }
+.cad-light-from-view svg { color: #ffdc87; flex-shrink: 0; }
+@media (max-width: 720px) { .cad-orientation-light { right: 10px; bottom: 10px; width: 138px; } }
