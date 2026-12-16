@@ -46,6 +46,7 @@ export default function CadViewerPage() {
   const [background, setBackground] = useState('dark');
   const [showHelp, setShowHelp] = useState(false);
   const [transformScope, setTransformScope] = useState('all');
+  const PALETTE = ['#d7e4f2', '#f1f5f9', '#f2c6b8', '#e7a6b8', '#e7d494', '#a7c9bc', '#93bde5', '#6f7e96'];
   const [transformMode, setTransformMode] = useState(null);
   const [uniformScale, setUniformScale] = useState(true);
 
@@ -57,7 +58,17 @@ export default function CadViewerPage() {
       .then(({ CadEngine }) => {
         if (cancelled || !mountRef.current) return;
         engine = new CadEngine(mountRef.current, {
-          onSelect: (part) => { if (!cancelled) { setSelected(part); if (part) { setTransformScope(part.layerId || 'all'); engine?.setTransformTarget('layer', part.layerId); } } },
+          onSelect: (part) => {
+            if (cancelled) return;
+            setSelected(part);
+            if (part) {
+              setTransformScope('part:' + part.id);
+              engine?.setTransformTarget('part', part.id);
+            } else if (engine?.transformScope?.startsWith('part:')) {
+              setTransformScope('all');
+              engine?.setTransformTarget('all', 'all');
+            }
+          },
           onTransformChange: (info) => { if (!cancelled) setModel(info); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onOrientation: (matrix) => {
@@ -194,8 +205,24 @@ export default function CadViewerPage() {
     if (value) setTransformMode(null);
   };
   const updateScope = (scope) => {
+    const engine = viewerRef.current;
+    if (!engine) return;
     setTransformScope(scope);
-    viewerRef.current?.setTransformTarget(scope === 'all' ? 'all' : 'layer', scope);
+    if (scope.startsWith('part:')) {
+      engine.selectPart(scope.slice(5));
+      engine.setTransformTarget('part', scope.slice(5));
+    } else {
+      engine.selectPart(null);
+      engine.setTransformTarget(scope === 'all' ? 'all' : 'layer', scope);
+    }
+  };
+  const updateColor = (hex) => {
+    const engine = viewerRef.current;
+    if (!engine) return;
+    if (transformScope.startsWith('part:')) engine.setPartColor(transformScope.slice(5), hex);
+    else if (transformScope === 'all') engine.layers.forEach((layer) => engine.setLayerColor(layer.id, hex));
+    else engine.setLayerColor(transformScope, hex);
+    setModel(engine.modelInfo());
   };
   const changeTransformMode = (mode) => {
     const next = transformMode === mode ? null : mode;
@@ -348,7 +375,7 @@ export default function CadViewerPage() {
                     </div>
                     {model.parts.filter((part) => part.layerId === layer.id).map((part) => (
                       <div key={part.id} className={'cad-tree-part' + (selected?.id === part.id ? ' cad-tree-selected' : '')}>
-                        <button type="button" className="cad-tree-name" onClick={() => { viewerRef.current?.selectPart(part.id); updateScope(layer.id); }} title={'Selecionar ' + part.name}>
+                        <button type="button" className="cad-tree-name" onClick={() => updateScope('part:' + part.id)} title={'Selecionar ' + part.name}>
                           <Box size={15}/><span>{part.name}</span>
                         </button>
                         <button type="button" className="cad-visibility" title={part.visible ? 'Ocultar peça' : 'Mostrar peça'} aria-label={(part.visible ? 'Ocultar ' : 'Mostrar ') + part.name} onClick={() => setVisibility(part.id, !part.visible)}>
@@ -457,11 +484,43 @@ export default function CadViewerPage() {
               <p className="cad-unit-note">{isStep ? 'O arquivo STEP é convertido para milímetros.' : 'STL e OBJ não definem unidade física. A unidade selecionada é interpretativa; a geometria não é redimensionada.'}</p>
               <div className="cad-transform-panel">
                 <span className="cad-property-label">TRANSFORMAR OBJETOS</span>
-                <label htmlFor="cad-transform-target">APLICAR EM</label>
+                <div className="cad-selection-target">
+                  <span className="cad-property-label">OBJETO ATIVO</span>
+                  <strong>{transformScope === 'all' ? 'Todo o conjunto' : transformScope.startsWith('part:')
+                    ? model.parts.find((part) => part.id === transformScope.slice(5))?.name || 'Peça selecionada'
+                    : model.layers.find((layer) => layer.id === transformScope)?.name || 'Camada selecionada'}</strong>
+                  <small>{transformScope.startsWith('part:') ? 'Peça selecionada no modelo 3D' : 'Clique em uma peça para editá-la individualmente.'}</small>
+                </div>
+                <label htmlFor="cad-transform-target">EDITAR</label>
                 <select id="cad-transform-target" value={transformScope} onChange={(event) => updateScope(event.target.value)}>
                   <option value="all">Todo o conjunto</option>
-                  {model.layers.map((layer) => <option key={layer.id} value={layer.id}>{layer.name}</option>)}
+                  {model.layers.map((layer) => (
+                    <React.Fragment key={layer.id}>
+                      <option value={layer.id}>Camada · {layer.name}</option>
+                      {model.parts.filter((part) => part.layerId === layer.id).map((part) => (
+                        <option key={part.id} value={'part:' + part.id}>Peça · {part.name}</option>
+                      ))}
+                    </React.Fragment>
+                  ))}
                 </select>
+                <div className="cad-color-editor">
+                  <span className="cad-property-label">COR DO OBJETO</span>
+                  <div className="cad-color-choice">
+                    <label className="cad-color-input" title="Escolher uma cor personalizada">
+                      <input type="color" aria-label="Selecionar cor do objeto"
+                        value={(transformScope.startsWith('part:') ? model.parts.find((part) => part.id === transformScope.slice(5))?.color
+                          : model.parts.find((part) => transformScope === 'all' || part.layerId === transformScope)?.color) || '#d7e4f2'}
+                        onChange={(event) => updateColor(event.target.value)} />
+                      <span>Personalizar</span>
+                    </label>
+                    <div className="cad-color-palette" role="group" aria-label="Cores rápidas">
+                      {PALETTE.map((hex) => <button key={hex} type="button" style={{ backgroundColor: hex }}
+                        title={'Aplicar cor ' + hex} aria-label={'Aplicar cor ' + hex}
+                        onClick={() => updateColor(hex)} />)}
+                    </div>
+                  </div>
+                  <small>A cor afeta somente a seleção indicada acima, sem alterar o arquivo original.</small>
+                </div>
                 <div className="cad-transform-actions" role="group" aria-label="Ferramentas de transformação">
                   <button type="button" className={transformMode === 'translate' ? 'cad-transform-active' : ''} aria-pressed={transformMode === 'translate'} onClick={() => changeTransformMode('translate')} title="Mover com o mouse">
                     <Move3D size={19}/><span>Posição</span>
@@ -487,7 +546,7 @@ export default function CadViewerPage() {
                       ? 'Arraste as setas para mover por eixo ou o controle central para deslocar no plano da sua visão.'
                       : 'Escolha uma ferramenta e arraste diretamente no modelo. Clique novamente para desativá-la.'}</p>
               </div>
-              {selected && <div className="cad-selection"><span className="cad-property-label">PEÇA SELECIONADA</span><strong>{selected.name}</strong><small>{formatNumber(selected.triangles)} triângulos</small><button type="button" onClick={() => viewerRef.current?.selectPart(null)}>Limpar seleção</button></div>}
+              {selected && <div className="cad-selection"><span className="cad-property-label">PEÇA DESTACADA</span><strong>{selected.name}</strong><small>{formatNumber(selected.triangles)} triângulos</small><button type="button" onClick={() => updateScope('all')}>Limpar seleção</button></div>}
               {measureMode && (
                 <div className="cad-measure-result">
                   <div className="cad-measure-title"><Crosshair size={15}/> MEDIÇÃO</div>
@@ -564,7 +623,9 @@ export default function CadViewerPage() {
               <li><strong>Posição:</strong> selecione a camada ou o conjunto e arraste as setas para mover por eixo; o centro move no plano da visão.</li>
               <li><strong>Orientação:</strong> arraste os anéis de rotação em torno dos eixos.</li>
               <li><strong>Escala:</strong> arraste as alças e use o cadeado para preservar as proporções ou liberar a alteração independente dos eixos.</li>
-              <li><strong>Peças:</strong> clique em uma peça para selecioná-la; o ícone de olho controla a visibilidade.</li>
+              <li><strong>Seleção:</strong> clique diretamente numa peça ou no explorador. A peça escolhida é destacada e passa a ser o alvo das transformações.</li>
+              <li><strong>Cores:</strong> escolha uma cor personalizada ou uma cor rápida em Propriedades para a peça, camada ou conjunto selecionado.</li>
+              <li><strong>Peças:</strong> o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
               <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
