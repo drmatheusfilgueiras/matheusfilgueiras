@@ -549,3 +549,21 @@ test('dense dental mesh analysis uses spatial acceleration and a bounded work bu
   assert.match(analysis, /const MAX_SAMPLES = 240/);
   assert.doesNotMatch(analysis, /new THREE\.Raycaster\(/);
 });
+
+test('imports keep original patient coordinate space across separate occluding jaw scans', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  assert.doesNotMatch(engine, /model\.position\.sub\(bounds\.getCenter/);
+  assert.match(engine, /layerGroup\.add\(model\)/);
+  assert.match(engine, /this\.perspective\.position\.copy\(target\)\.addScaledVector\(direction, distance\)/);
+  assert.match(engine, /this\.orthographic\.position\.copy\(target\)\.addScaledVector\(direction, distance\)/);
+});
+
+test('camera framing of distant coordinates changes the camera, not the geometry', () => {
+  const target = new Vector3(1200, -750, 300);
+  const direction = new Vector3(1, -1, 1).normalize();
+  const distance = 200;
+  const camera = new PerspectiveCamera(42, 1, .1, 100000);
+  camera.position.copy(target).addScaledVector(direction, distance);
+  assert.ok(Math.abs(camera.position.distanceTo(target) - distance) < 1e-8);
+  assert.deepEqual(target.toArray(), [1200, -750, 300]);
+});
