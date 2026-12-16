@@ -3,10 +3,11 @@ import { Helmet } from 'react-helmet';
 import {
   ArrowLeft, Box, Check, ChevronDown, CircleHelp, Crosshair, Download,
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
-  Maximize2, Monitor, Moon, MousePointer2, Move3D, Rotate3D, Ruler,
+  Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
   Scan, Sun, UploadCloud, X,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
+import CadViewCube from '@/components/CadViewCube';
 import './CadViewerPage.css';
 
 const STEP_EXTENSIONS = ['step', 'stp'];
@@ -15,26 +16,11 @@ const SAMPLE_NAME = 'Exemplo de conjunto mecânico';
 const formatNumber = (number) => Number(number).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const fileSize = (bytes) => bytes ? (bytes / 1024 / 1024).toFixed(2).replace('.', ',') + ' MB' : 'Exemplo integrado';
 
-function ToolbarButton({ icon: Icon, children, onClick, active, disabled, title, compact }) {
-  return (
-    <button
-      type="button"
-      className={'cad-button' + (active ? ' cad-button-active' : '') + (compact ? ' cad-button-icon' : '')}
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={typeof active === 'boolean' ? active : undefined}
-      title={title || (typeof children === 'string' ? children : undefined)}
-    >
-      {Icon && <Icon size={16} strokeWidth={1.9} />}
-      {!compact && <span>{children}</span>}
-    </button>
-  );
-}
-
 function Key({ children }) { return <kbd className="cad-key">{children}</kbd>; }
 
 export default function CadViewerPage() {
   const mountRef = useRef(null);
+  const cubeRef = useRef(null);
   const fileInputRef = useRef(null);
   const viewerRef = useRef(null);
   const workerRef = useRef(null);
@@ -52,7 +38,7 @@ export default function CadViewerPage() {
   const [measureMode, setMeasureMode] = useState(false);
   const [unit, setUnit] = useState('mm');
   const [projection, setProjection] = useState('perspective');
-  const [view, setView] = useState('iso');
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [grid, setGrid] = useState(true);
   const [axes, setAxes] = useState(true);
   const [edges, setEdges] = useState(false);
@@ -70,6 +56,9 @@ export default function CadViewerPage() {
         engine = new CadEngine(mountRef.current, {
           onSelect: (part) => { if (!cancelled) setSelected(part); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
+          onOrientation: (matrix) => {
+            if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
+          },
         });
         viewerRef.current = engine;
         setReady(true);
@@ -128,7 +117,6 @@ export default function CadViewerPage() {
     setMeasurement(null);
     setMeasureMode(false);
     setUnit('mm');
-    setView('iso');
     viewerRef.current.setMeasure(false);
     viewerRef.current.view('iso');
   }, []);
@@ -173,7 +161,9 @@ export default function CadViewerPage() {
 
   const changeView = useCallback((next) => {
     viewerRef.current?.view(next);
-    setView(next);
+  }, []);
+  const rotateView = useCallback((direction) => {
+    viewerRef.current?.stepView(direction);
   }, []);
   const toggle = (key, value) => {
     const engine = viewerRef.current;
@@ -276,7 +266,7 @@ export default function CadViewerPage() {
         }}
       />
 
-      <div className="cad-layout">
+      <div className={'cad-layout' + (inspectorCollapsed ? ' cad-layout-inspector-collapsed' : '')}>
         <aside className="cad-sidebar cad-sidebar-left" aria-label="Explorador de modelos">
           <div className="cad-panel-heading"><Layers3 size={17} /><span>EXPLORADOR</span></div>
           <div
@@ -334,24 +324,6 @@ export default function CadViewerPage() {
         </aside>
 
         <main className="cad-main">
-          <div className="cad-toolbar" aria-label="Ferramentas de visualização">
-            <div className="cad-toolbar-section">
-              <ToolbarButton icon={Focus} onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar modelo (F)" compact />
-              <ToolbarButton icon={Scan} onClick={() => changeView('iso')} active={view === 'iso'} disabled={!ready}>Isométrica</ToolbarButton>
-            </div>
-            <div className="cad-toolbar-divider" />
-            <div className="cad-toolbar-section cad-view-pills">
-              {[['front', 'Frente'], ['back', 'Trás'], ['top', 'Topo'], ['bottom', 'Base'], ['left', 'Esquerda'], ['right', 'Direita']].map(([direction, label]) => (
-                <ToolbarButton key={direction} onClick={() => changeView(direction)} active={view === direction} disabled={!ready}>{label}</ToolbarButton>
-              ))}
-            </div>
-            <div className="cad-toolbar-divider" />
-            <div className="cad-toolbar-section">
-              <ToolbarButton icon={Ruler} onClick={() => changeMeasure(!measureMode)} active={measureMode} disabled={!hasModel} title="Medir distância entre dois pontos">Medir</ToolbarButton>
-              <ToolbarButton icon={Download} onClick={saveScreenshot} disabled={!hasModel} title="Salvar imagem PNG" compact />
-            </div>
-          </div>
-
           <div className="cad-viewport" aria-label="Viewport 3D">
             <div ref={mountRef} className="cad-canvas-mount" />
             {!hasModel && !busy && (
@@ -378,24 +350,44 @@ export default function CadViewerPage() {
               </div>
             )}
             {error && <div className="cad-error" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Fechar aviso" type="button"><X size={17}/></button></div>}
-            <div className="cad-viewport-corner">
-              <span className="cad-orientation-label">Z <b>↑</b></span>
-              <span>Y <b>↗</b></span>
-              <span>X <b>→</b></span>
-            </div>
-            <div className="cad-viewport-bottom">
-              <div className="cad-viewport-tip"><MousePointer2 size={15} /> {measureMode ? 'Selecione dois pontos sobre a superfície' : 'Arraste para girar · Botão direito: mover · Roda: zoom'}</div>
-              <span className="cad-viewport-mode">{projection === 'orthographic' ? 'ORTOGRÁFICO' : 'PERSPECTIVA'}</span>
-            </div>
+            <CadViewCube
+              cubeRef={cubeRef}
+              ready={ready && !busy}
+              onView={changeView}
+              onRotate={rotateView}
+            />
           </div>
-          <div className="cad-bottom-bar">
-            <div><span className={'cad-status-dot' + (!ready ? ' cad-dot-muted' : '')} /> {busy ? 'IMPORTANDO' : hasModel ? 'MODELO CARREGADO' : ready ? 'PRONTO PARA IMPORTAÇÃO' : 'INICIANDO VISUALIZADOR'}</div>
-            <div>WebGL · STL / OBJ / STEP</div>
-          </div>
+
         </main>
 
-        <aside className="cad-sidebar cad-sidebar-right" aria-label="Propriedades e aparência">
-          <div className="cad-panel-heading"><FileBox size={17}/><span>PROPRIEDADES</span></div>
+        <aside className={'cad-sidebar cad-sidebar-right' + (inspectorCollapsed ? ' cad-sidebar-right-collapsed' : '')} aria-label="Propriedades e aparência">
+          {inspectorCollapsed ? (
+            <div className="cad-inspector-rail" aria-label="Ferramentas compactas">
+              <button type="button" title="Expandir propriedades" aria-label="Expandir painel de propriedades" onClick={() => setInspectorCollapsed(false)}><PanelRightOpen size={19}/></button>
+              <span className="cad-rail-divider" aria-hidden="true" />
+              <button type="button" title="Propriedades" aria-label="Abrir propriedades do modelo" onClick={() => setInspectorCollapsed(false)}><FileBox size={19}/></button>
+              <button type="button" title="Enquadrar modelo" aria-label="Enquadrar modelo" disabled={!hasModel} onClick={() => viewerRef.current?.fit()}><Focus size={19}/></button>
+              <button type="button" title="Vista isométrica" aria-label="Vista isométrica" disabled={!ready} onClick={() => changeView('iso')}><Scan size={19}/></button>
+              <button type="button" title="Medir distância" aria-label="Medir distância" aria-pressed={measureMode} disabled={!hasModel} onClick={() => { setInspectorCollapsed(false); changeMeasure(!measureMode); }}><Ruler size={19}/></button>
+              <button type="button" title="Opções de exibição" aria-label="Abrir opções de exibição" onClick={() => setInspectorCollapsed(false)}><Monitor size={19}/></button>
+              <button type="button" title="Salvar imagem PNG" aria-label="Salvar imagem PNG" disabled={!hasModel} onClick={saveScreenshot}><Download size={19}/></button>
+            </div>
+          ) : (
+            <>
+              <div className="cad-panel-heading cad-inspector-heading">
+                <FileBox size={17}/>
+                <span>PROPRIEDADES</span>
+                <button type="button" className="cad-inspector-collapse" aria-label="Recolher painel de propriedades" title="Recolher para a direita" onClick={() => setInspectorCollapsed(true)}><PanelRightClose size={19}/></button>
+              </div>
+              <div className="cad-inspector-tools">
+                <div className="cad-property-label">FERRAMENTAS</div>
+                <div className="cad-inspector-tool-grid">
+                  <button type="button" onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar (F)"><Focus size={17}/><span>Enquadrar</span></button>
+                  <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Vista isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
+                  <button type="button" onClick={() => changeMeasure(!measureMode)} disabled={!hasModel} className={measureMode ? 'cad-tool-active' : ''} aria-pressed={measureMode} title="Medir entre dois pontos"><Ruler size={17}/><span>Medir</span></button>
+                  <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Salvar captura PNG"><Download size={17}/><span>Capturar</span></button>
+                </div>
+              </div>
           {!hasModel ? (
             <div className="cad-panel-empty cad-inspector-empty">Abra um modelo para visualizar as suas dimensões e propriedades geométricas.</div>
           ) : (
@@ -475,6 +467,8 @@ export default function CadViewerPage() {
             <div><span>Vistas iso / frente / topo / direita</span><span><Key>1</Key> <Key>2</Key> <Key>3</Key> <Key>4</Key></span></div>
             <div><span>Interromper medição</span><Key>Esc</Key></div>
           </div>
+            </>
+          )}
         </aside>
       </div>
       {showHelp && (
@@ -490,6 +484,8 @@ export default function CadViewerPage() {
               <li><strong>Zoom:</strong> utilize a roda do mouse ou o gesto de pinça.</li>
               <li><strong>Peças:</strong> clique em uma peça para selecioná-la; o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
+              <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
+              <li><strong>Painel de propriedades:</strong> recolha para a direita e continue usando as ferramentas pelos ícones da barra compacta.</li>
               <li><strong>STEP:</strong> a primeira conversão baixa o módulo OpenCascade/WebAssembly. Os modelos são triangulados apenas para exibição.</li>
             </ul>
             <p className="cad-help-disclaimer">Visualização somente leitura. Não edita o STL, o OBJ ou a geometria paramétrica de arquivos STEP. Arquivos OBJ com texturas externas (.mtl) são apresentados sem essas texturas.</p>
