@@ -56,7 +56,7 @@ export default function CadViewerPage() {
       .then(({ CadEngine }) => {
         if (cancelled || !mountRef.current) return;
         engine = new CadEngine(mountRef.current, {
-          onSelect: (part) => { if (!cancelled) { setSelected(part); if (part) setTransformScope(part.layerId || 'all'); } },
+          onSelect: (part) => { if (!cancelled) { setSelected(part); if (part) { setTransformScope(part.layerId || 'all'); setTransform(engine?.getTransform('layer', part.layerId) || null); } } },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onOrientation: (matrix) => {
             if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
