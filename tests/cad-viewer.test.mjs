@@ -194,7 +194,7 @@ test('3D viewer has a real prerendered route and bundled STEP runtime', async ()
   assert.match(html, /rel="canonical" href="https:\/\/matheusfilgueiras\.com\/visualizador3d"/);
   assert.match(html, /STL/);
   assert.match(html, /STEP/);
-  assert.match(html, /Processamento local/);
+  assert.doesNotMatch(html, /Processamento local/);
   const htaccess = await read('dist/.htaccess');
   assert.match(htaccess, /RewriteRule \^visualizador3d\/\?\$/);
   assert.match(htaccess, /application\/wasm/);
@@ -202,4 +202,20 @@ test('3D viewer has a real prerendered route and bundled STEP runtime', async ()
   const assets = await readdir(new URL('../dist/assets/', import.meta.url));
   assert.ok(assets.some((file) => file.endsWith('.wasm')), 'OCCT WASM must be bundled locally');
   assert.ok(assets.some((file) => /^step\.worker-.+\.js$/.test(file)), 'STEP worker must be bundled locally');
+});
+
+test('CAD assembly exposes independent layers, opacity and transforms', async () => {
+  const engine = await read('src/lib/cadEngine.js');
+  const jsx = await read('src/pages/CadViewerPage.jsx');
+  assert.match(engine, /addModel\(model, name/);
+  assert.match(engine, /setLayerOpacity\(id, opacity\)/);
+  assert.match(engine, /setLayerVisible\(id, visible\)/);
+  assert.match(engine, /setTransform\(scope, id, kind, axis, value\)/);
+  assert.match(engine, /removeLayer\(id\)/);
+  assert.match(jsx, /multiple/);
+  assert.match(jsx, /cad-layer-opacity/);
+  assert.match(jsx, /TRANSFORMAR OBJETOS/);
+  assert.match(jsx, /Todo o conjunto/);
+  assert.doesNotMatch(jsx, /Visualização somente leitura/);
+  assert.doesNotMatch(jsx, /> Processamento local</);
 });
