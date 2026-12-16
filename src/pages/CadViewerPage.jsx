@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet';
 import {
   ArrowLeft, Box, Check, ChevronDown, CircleHelp, Crosshair, Download,
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
-  Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
+  Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
   Scan, Sun, UploadCloud, X,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
@@ -46,7 +46,8 @@ export default function CadViewerPage() {
   const [background, setBackground] = useState('dark');
   const [showHelp, setShowHelp] = useState(false);
   const [transformScope, setTransformScope] = useState('all');
-  const [transform, setTransform] = useState(null);
+  const [transformMode, setTransformMode] = useState(null);
+  const [uniformScale, setUniformScale] = useState(true);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -56,7 +57,8 @@ export default function CadViewerPage() {
       .then(({ CadEngine }) => {
         if (cancelled || !mountRef.current) return;
         engine = new CadEngine(mountRef.current, {
-          onSelect: (part) => { if (!cancelled) { setSelected(part); if (part) { setTransformScope(part.layerId || 'all'); setTransform(engine?.getTransform('layer', part.layerId) || null); } } },
+          onSelect: (part) => { if (!cancelled) { setSelected(part); if (part) { setTransformScope(part.layerId || 'all'); engine?.setTransformTarget('layer', part.layerId); } } },
+          onTransformChange: (info) => { if (!cancelled) setModel(info); },
           onMeasure: (result) => { if (!cancelled) setMeasurement(result); },
           onOrientation: (matrix) => {
             if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
@@ -120,7 +122,7 @@ export default function CadViewerPage() {
     setMeasureMode(false);
     setUnit('mm');
     setTransformScope(info.layers.at(-1)?.id || 'all');
-    setTransform(viewerRef.current.getTransform('layer', info.layers.at(-1)?.id));
+    viewerRef.current.setTransformTarget('layer', info.layers.at(-1)?.id);
     viewerRef.current.setMeasure(false);
     viewerRef.current.view('iso');
   }, []);
@@ -189,18 +191,22 @@ export default function CadViewerPage() {
     viewerRef.current?.setMeasure(value);
     setMeasureMode(value);
     setMeasurement(null);
+    if (value) setTransformMode(null);
   };
   const updateScope = (scope) => {
     setTransformScope(scope);
-    setTransform(viewerRef.current?.getTransform(scope === 'all' ? 'all' : 'layer', scope) || null);
+    viewerRef.current?.setTransformTarget(scope === 'all' ? 'all' : 'layer', scope);
   };
-  const updateTransform = (kind, axis, raw) => {
-    const value = Number(raw);
-    const next = viewerRef.current?.setTransform(transformScope === 'all' ? 'all' : 'layer', transformScope, kind, axis, value);
-    if (next) {
-      setTransform(next);
-      setModel(viewerRef.current.modelInfo());
-    }
+  const changeTransformMode = (mode) => {
+    const next = transformMode === mode ? null : mode;
+    if (next && measureMode) changeMeasure(false);
+    viewerRef.current?.setTransformMode(next);
+    setTransformMode(next);
+  };
+  const changeUniformScale = () => {
+    const next = !uniformScale;
+    viewerRef.current?.setUniformScale(next);
+    setUniformScale(next);
   };
   const updateOpacity = (id, value) => {
     viewerRef.current?.setLayerOpacity(id, Number(value));
@@ -214,7 +220,7 @@ export default function CadViewerPage() {
     const next = viewerRef.current?.removeLayer(id) || null;
     setModel(next);
     updateScope('all');
-    if (!next) { setFilename(''); setBytes(0); setFormat(''); }
+    if (!next) { setFilename(''); setBytes(0); setFormat(''); setTransformMode(null); }
   };
   const setVisibility = (id, visible) => {
     viewerRef.current?.setPartVisible(id, visible);
@@ -456,26 +462,30 @@ export default function CadViewerPage() {
                   <option value="all">Todo o conjunto</option>
                   {model.layers.map((layer) => <option key={layer.id} value={layer.id}>{layer.name}</option>)}
                 </select>
-                {transform && [
-                  ['position', 'POSIÇÃO', 'Unidades'],
-                  ['rotation', 'ORIENTAÇÃO', 'Graus'],
-                  ['scale', 'ESCALA', 'Fator'],
-                ].map(([kind, label, unitLabel]) => (
-                  <div className="cad-transform-group" key={kind}>
-                    <span>{label} <small>{unitLabel}</small></span>
-                    <div className="cad-transform-fields">
-                      {['X', 'Y', 'Z'].map((axis, i) => (
-                        <label key={axis}>{axis}
-                          <input type="number" step={kind === 'scale' ? '0.1' : '1'} min={kind === 'scale' ? '0.001' : undefined}
-                            value={Number(transform[kind][i].toFixed(3))}
-                            onChange={(event) => updateTransform(kind, i, event.target.value)}
-                            aria-label={label + ' ' + axis} />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-                <p className="cad-unit-note">Altere individualmente cada camada ou transforme o conjunto. A escala 1 corresponde ao tamanho original.</p>
+                <div className="cad-transform-actions" role="group" aria-label="Ferramentas de transformação">
+                  <button type="button" className={transformMode === 'translate' ? 'cad-transform-active' : ''} aria-pressed={transformMode === 'translate'} onClick={() => changeTransformMode('translate')} title="Mover com o mouse">
+                    <Move3D size={19}/><span>Posição</span>
+                  </button>
+                  <button type="button" className={transformMode === 'rotate' ? 'cad-transform-active' : ''} aria-pressed={transformMode === 'rotate'} onClick={() => changeTransformMode('rotate')} title="Girar pelos arcos coloridos">
+                    <Rotate3D size={19}/><span>Orientação</span>
+                  </button>
+                  <button type="button" className={transformMode === 'scale' ? 'cad-transform-active' : ''} aria-pressed={transformMode === 'scale'} onClick={() => changeTransformMode('scale')} title="Redimensionar arrastando as alças">
+                    <Maximize2 size={19}/><span>Escala</span>
+                  </button>
+                </div>
+                {transformMode === 'scale' && (
+                  <button type="button" className={'cad-scale-lock' + (uniformScale ? ' cad-scale-locked' : '')} aria-pressed={uniformScale} onClick={changeUniformScale}>
+                    {uniformScale ? <Lock size={16}/> : <LockOpen size={16}/>}
+                    <span>{uniformScale ? 'Proporções bloqueadas' : 'Escala livre por eixo'}</span>
+                  </button>
+                )}
+                <p className="cad-unit-note">{transformMode === 'rotate'
+                  ? 'Arraste os anéis coloridos ao redor do objeto para girar em cada eixo.'
+                  : transformMode === 'scale'
+                    ? 'Arraste as alças no modelo para aumentar ou diminuir. O cadeado mantém as proporções.'
+                    : transformMode === 'translate'
+                      ? 'Arraste as setas para mover por eixo ou o controle central para deslocar no plano da sua visão.'
+                      : 'Escolha uma ferramenta e arraste diretamente no modelo. Clique novamente para desativá-la.'}</p>
               </div>
               {selected && <div className="cad-selection"><span className="cad-property-label">PEÇA SELECIONADA</span><strong>{selected.name}</strong><small>{formatNumber(selected.triangles)} triângulos</small><button type="button" onClick={() => viewerRef.current?.selectPart(null)}>Limpar seleção</button></div>}
               {measureMode && (
@@ -551,7 +561,9 @@ export default function CadViewerPage() {
               <li><strong>Panorâmica:</strong> arraste com o botão direito ou Shift + botão esquerdo.</li>
               <li><strong>Zoom:</strong> utilize a roda do mouse ou o gesto de pinça.</li>
               <li><strong>Camadas:</strong> importe vários arquivos, ajuste a transparência pelo controle deslizante e oculte ou remova cada camada.</li>
-              <li><strong>Transformar:</strong> em Propriedades, escolha uma camada ou o conjunto e altere posição, orientação e escala em X, Y e Z.</li>
+              <li><strong>Posição:</strong> selecione a camada ou o conjunto e arraste as setas para mover por eixo; o centro move no plano da visão.</li>
+              <li><strong>Orientação:</strong> arraste os anéis de rotação em torno dos eixos.</li>
+              <li><strong>Escala:</strong> arraste as alças e use o cadeado para preservar as proporções ou liberar a alteração independente dos eixos.</li>
               <li><strong>Peças:</strong> clique em uma peça para selecioná-la; o ícone de olho controla a visibilidade.</li>
               <li><strong>Medir:</strong> ative Medir e clique em dois pontos da superfície.</li>
               <li><strong>Cubo de orientação:</strong> clique em uma face para vê-la diretamente, ou nas setas para girar a câmera em 90°. O cubo acompanha a rotação do mouse.</li>
