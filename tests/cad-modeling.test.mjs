@@ -93,9 +93,9 @@ test('primitive drawing is committed on pointer release and remains undoable', a
 test('proportional Shift constrains dimensions without editing other models', async () => {
   const engine = await source('src/lib/cadEngine.js');
   assert.match(engine, /if \(event\.shiftKey\) \{/);
-  assert.match(engine, /width = uniform; height = uniform; depth = uniform/);
+  assert.match(engine, /width = uniform; depth = uniform; height = uniform/);
   assert.match(engine, /drag\.preview\.scale\.set\(diameter, diameter, height\)/);
-  assert.match(engine, /drag\.preview\.scale\.set\(width, height, depth\)/);
+  assert.match(engine, /drag\.preview\.scale\.set\(width, depth, height\)/);
   assert.match(engine, /this\.controls\.enabled = false/);
   assert.match(engine, /this\.controls\.enabled = true/);
   assert.match(engine, /this\.primitiveReadout\.textContent = cylindrical/);
@@ -109,4 +109,15 @@ test('empty modeling workspace permits pointer drawing and avoids blocking overl
   assert.match(page, /cad-draw-empty-hint/);
   assert.match(page, /onPrimitiveCreated: \(info\) =>/);
   assert.match(page, /onPrimitiveDrawing: \(drawing\) =>/);
+});
+
+test('new models rest on global XY table with a Z-up orientation in every camera view', async () => {
+  const engine = await source('src/lib/cadEngine.js');
+  assert.match(engine, /new THREE\.Plane\(new THREE\.Vector3\(0, 0, 1\), 0\)/);
+  assert.match(engine, /preview\.quaternion\.identity\(\)/);
+  assert.match(engine, /new THREE\.CylinderGeometry\(0\.5, 0\.5, 1, 48\)\.rotateX\(Math\.PI \/ 2\)/);
+  assert.match(engine, /new THREE\.ConeGeometry\(0\.5, 1, 48\)\.rotateX\(Math\.PI \/ 2\)/);
+  assert.match(engine, /drag\.preview\.position\.set\([\s\S]*?height \/ 2,/);
+  assert.doesNotMatch(engine, /primitivePlane = new THREE\.Plane\(\)\.setFromNormalAndCoplanarPoint\(normal, this\.controls\.target\)/);
+  assert.doesNotMatch(engine, /preview\.quaternion\.copy\(this\.camera\.quaternion\)/);
 });
