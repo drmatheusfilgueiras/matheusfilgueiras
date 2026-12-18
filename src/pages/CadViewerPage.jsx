@@ -45,7 +45,7 @@ export default function CadViewerPage() {
   const [activeInspectorTool, setActiveInspectorTool] = useState('info');
   const [workspaceMode, setWorkspaceMode] = useState('view');
   const [primitiveType, setPrimitiveType] = useState('box');
-  const [primitiveSize, setPrimitiveSize] = useState('20');
+  const [primitiveDrawing, setPrimitiveDrawing] = useState(false);
   const [exportFormat, setExportFormat] = useState('stl');
   const [exportSelectedOnly, setExportSelectedOnly] = useState(false);
   const [modelingBusy, setModelingBusy] = useState(false);
@@ -97,6 +97,13 @@ export default function CadViewerPage() {
           onMeasurementsChange: (items) => { if (!cancelled) setMeasurements(items); },
           onAnalysisReset: () => {
             if (!cancelled) { setAnalysisResult(null); setAnalysisError(''); }
+          },
+          onPrimitiveDrawing: (drawing) => { if (!cancelled) setPrimitiveDrawing(drawing); },
+          onPrimitiveCreated: (info) => {
+            if (cancelled) return;
+            setModel(info);
+            setFilename('Modelagem');
+            setModelingMessage('Forma criada. Arraste novamente para adicionar outra.');
           },
           getMeasurementUnit: () => measurementUnitRef.current,
           onOrientation: (matrix) => {
@@ -233,6 +240,13 @@ export default function CadViewerPage() {
     setMeasurement(null);
     if (value) setTransformMode(null);
   };
+  useEffect(() => {
+    viewerRef.current?.setPrimitiveDrawType(
+      ready && workspaceMode === 'model' && activeInspectorTool === 'primitive'
+        ? primitiveType : null
+    );
+  }, [ready, workspaceMode, activeInspectorTool, primitiveType]);
+
   const switchWorkspace = (next) => {
     if (workspaceMode === next) return;
     setWorkspaceMode(next);
@@ -241,25 +255,6 @@ export default function CadViewerPage() {
     viewerRef.current?.setTransformMode(null);
     setTransformMode(null);
     setModelingMessage('');
-  };
-
-  const insertPrimitive = async () => {
-    const engine = viewerRef.current;
-    if (!engine || modelingBusy) return;
-    setModelingMessage('');
-    setModelingBusy(true);
-    try {
-      const size = Number(primitiveSize);
-      if (!Number.isFinite(size) || size <= 0) throw new Error('Informe um tamanho positivo.');
-      const info = await engine.insertPrimitive(primitiveType, size);
-      if (!aliveRef.current) return;
-      setModel(info);
-      setFilename('Modelagem');
-      // Selection state is already published by the engine's onSelect callback.
-      setModelingMessage('Forma criada. Você pode mover, rotacionar ou desfazer.');
-    } catch (error) {
-      if (aliveRef.current) setModelingMessage(error?.message || 'Não foi possível criar a forma.');
-    } finally { if (aliveRef.current) setModelingBusy(false); }
   };
 
   const downloadModel = async () => {
@@ -717,12 +712,9 @@ export default function CadViewerPage() {
                     <option value="box">Cubo</option><option value="sphere">Esfera</option>
                     <option value="cylinder">Cilindro</option><option value="cone">Cone</option>
                   </select>
-                  <label htmlFor="cad-primitive-size" className="cad-property-label">DIMENSÃO PRINCIPAL ({currentUnit})</label>
-                  <input id="cad-primitive-size" type="number" min="0.01" max="100000" step="1"
-                    value={primitiveSize} onChange={(event) => setPrimitiveSize(event.target.value)}/>
-                  <button type="button" className="cad-modeling-action" disabled={!ready || modelingBusy}
-                    onClick={insertPrimitive}>Criar forma</button>
-                  <p>As formas surgem na origem global (0, 0, 0), preservando a posição dos arquivos já abertos. Ajuste com a ferramenta Posição.</p>
+                  <p><strong>{primitiveDrawing ? 'Desenhando forma…' : 'Clique e arraste sobre o canvas 3D.'}</strong></p>
+                  <p>Pressione o botão esquerdo e mova o mouse para definir as dimensões. As medidas aparecem ao lado do ponteiro. Segure <strong>Shift</strong> para criar proporções iguais. Solte o botão para confirmar.</p>
+                  <p>Um clique sem arrastar cancela a criação. A forma permanece nas coordenadas em que foi desenhada, sem alterar os modelos existentes.</p>
                   {modelingMessage && <span role="status" className="cad-modeling-status">{modelingMessage}</span>}
                 </div>
               )}
