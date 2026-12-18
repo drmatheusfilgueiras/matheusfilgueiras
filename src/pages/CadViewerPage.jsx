@@ -5,7 +5,7 @@ import {
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
   Copy, Expand, Palette, ScanSearch, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
-  Shapes, Save,
+  Shapes, Save, Combine,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -50,6 +50,12 @@ export default function CadViewerPage() {
   const [exportSelectedOnly, setExportSelectedOnly] = useState(false);
   const [modelingBusy, setModelingBusy] = useState(false);
   const [modelingMessage, setModelingMessage] = useState('');
+  const [booleanOperation, setBooleanOperation] = useState('difference');
+  const [booleanPartA, setBooleanPartA] = useState('');
+  const [booleanPartB, setBooleanPartB] = useState('');
+  const [booleanBusy, setBooleanBusy] = useState(false);
+  const [booleanPreview, setBooleanPreview] = useState(null);
+  const [booleanError, setBooleanError] = useState('');
   const [grid, setGrid] = useState(true);
   const [axes, setAxes] = useState(true);
   const [edges, setEdges] = useState(false);
@@ -247,8 +253,45 @@ export default function CadViewerPage() {
     );
   }, [ready, workspaceMode, activeInspectorTool, primitiveType]);
 
+  const cancelBoolean = () => {
+    viewerRef.current?.clearBooleanPreview();
+    setBooleanPreview(null);
+    setBooleanError('');
+  };
+
+  const runBooleanPreview = async () => {
+    const engine = viewerRef.current;
+    if (!engine || booleanBusy) return;
+    setBooleanBusy(true);
+    setBooleanError('');
+    setBooleanPreview(null);
+    try {
+      const result = await engine.previewBooleanOperation(currentBooleanA, currentBooleanB, booleanOperation);
+      if (aliveRef.current && result) setBooleanPreview(result);
+    } catch (error) {
+      if (aliveRef.current) setBooleanError(error?.message || 'Falha na operação booleana.');
+    } finally {
+      if (aliveRef.current) setBooleanBusy(false);
+    }
+  };
+
+  const confirmBoolean = () => {
+    try {
+      const info = viewerRef.current?.confirmBooleanPreview();
+      if (info) {
+        setModel(info);
+        setBooleanPreview(null);
+        setBooleanError('');
+        setModelingMessage('Nova malha criada. As peças originais permanecem ocultas e podem ser restauradas.');
+      }
+    } catch (error) {
+      setBooleanError(error?.message || 'Não foi possível confirmar a operação.');
+    }
+  };
+
   const switchWorkspace = (next) => {
     if (workspaceMode === next) return;
+    cancelBoolean();
     setWorkspaceMode(next);
     setActiveInspectorTool(next === 'model' ? 'primitive' : 'info');
     if (measureMode) changeMeasure(false);
@@ -281,6 +324,7 @@ export default function CadViewerPage() {
 
   const openInspectorTool = (tool) => {
     const next = activeInspectorTool === tool ? null : tool;
+    if (next !== 'boolean') cancelBoolean();
     setActiveInspectorTool(next);
     if (next !== 'measure' && measureMode) changeMeasure(false);
     if (!['translate', 'rotate', 'scale'].includes(next) && transformMode) {
@@ -425,6 +469,11 @@ export default function CadViewerPage() {
   const hasModel = !!model;
   const analysisParts = (model?.parts || []).filter((part) => part.visible &&
     model.layers.some((layer) => layer.id === part.layerId && layer.visible));
+  const booleanParts = analysisParts;
+  const currentBooleanA = booleanParts.some((part) => part.id === booleanPartA)
+    ? booleanPartA : booleanParts[0]?.id || '';
+  const currentBooleanB = booleanParts.some((part) => part.id === booleanPartB && part.id !== currentBooleanA)
+    ? booleanPartB : booleanParts.find((part) => part.id !== currentBooleanA)?.id || '';
   const currentPartA = analysisParts.some((part) => part.id === analysisPartA) ? analysisPartA : analysisParts[0]?.id || '';
   const currentPartB = analysisParts.some((part) => part.id === analysisPartB && part.id !== currentPartA)
     ? analysisPartB : analysisParts.find((part) => part.id !== currentPartA)?.id || '';
@@ -663,6 +712,7 @@ export default function CadViewerPage() {
                   <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
                   {(workspaceMode === 'model' ? [
                     ['primitive', 'Criar formas', Shapes, ready],
+                    ['boolean', 'Booleanas', Combine, booleanParts.length > 1],
                     ['export', 'Exportar', Save, hasModel],
                     ['info', 'Informações', FileBox, true],
                     ['translate', 'Posição', Move3D, !!selected?.length],
@@ -698,7 +748,8 @@ export default function CadViewerPage() {
             {activeInspectorTool && (<>
               <div className="cad-active-tool-heading">
                 <strong>{({
-                  info: 'Informações do modelo', primitive: 'Criar formas', export: 'Exportar modelos', measure: 'Medições avançadas',
+                  info: 'Informações do modelo', primitive: 'Criar formas', boolean: 'Operações booleanas',
+                  export: 'Exportar modelos', measure: 'Medições avançadas',
                   expanded: 'Vista expandida', section: 'Recorte',
                   translate: 'Posição', rotate: 'Orientação', scale: 'Escala',
                   color: 'Cores do objeto', collision: 'Detector de interferências',
@@ -719,6 +770,44 @@ export default function CadViewerPage() {
                   <p>Pressione o botão esquerdo e mova o mouse para definir as dimensões. As medidas aparecem ao lado do ponteiro. Segure <strong>Shift</strong> para criar proporções iguais. Solte o botão para confirmar.</p>
                   <p>Um clique sem arrastar cancela a criação. A forma permanece nas coordenadas em que foi desenhada, sem alterar os modelos existentes.</p>
                   {modelingMessage && <span role="status" className="cad-modeling-status">{modelingMessage}</span>}
+                </div>
+              )}
+              {workspaceMode === 'model' && activeInspectorTool === 'boolean' && (
+                <div className="cad-modeling-panel cad-boolean-panel">
+                  <label className="cad-property-label" htmlFor="cad-boolean-operation">OPERAÇÃO</label>
+                  <select id="cad-boolean-operation" value={booleanOperation} disabled={booleanBusy || !!booleanPreview}
+                    onChange={(event) => { cancelBoolean(); setBooleanOperation(event.target.value); }}>
+                    <option value="difference">Diferença — A menos B</option>
+                    <option value="union">União — A + B</option>
+                    <option value="intersection">Interseção — volume comum</option>
+                  </select>
+                  <label className="cad-property-label" htmlFor="cad-boolean-part-a">PEÇA A — PRINCIPAL</label>
+                  <select id="cad-boolean-part-a" value={currentBooleanA} disabled={booleanBusy || !!booleanPreview}
+                    onChange={(event) => { cancelBoolean(); setBooleanPartA(event.target.value); setBooleanPartB(''); }}>
+                    {booleanParts.map((part) => <option key={part.id} value={part.id}>{part.name} · {part.id}</option>)}
+                  </select>
+                  <label className="cad-property-label" htmlFor="cad-boolean-part-b">PEÇA B — FERRAMENTA</label>
+                  <select id="cad-boolean-part-b" value={currentBooleanB} disabled={booleanBusy || !!booleanPreview}
+                    onChange={(event) => { cancelBoolean(); setBooleanPartB(event.target.value); }}>
+                    {booleanParts.filter((part) => part.id !== currentBooleanA)
+                      .map((part) => <option key={part.id} value={part.id}>{part.name} · {part.id}</option>)}
+                  </select>
+                  <p>As duas peças precisam ser malhas fechadas. Em Diferença, B remove o volume de A. Os originais nunca são apagados.</p>
+                  {!booleanPreview ? (
+                    <button type="button" className="cad-modeling-action"
+                      disabled={booleanBusy || booleanParts.length < 2}
+                      onClick={runBooleanPreview}>{booleanBusy ? 'Calculando…' : 'Pré-visualizar resultado'}</button>
+                  ) : (
+                    <div className="cad-boolean-confirm">
+                      <div className="cad-boolean-summary" role="status">
+                        Prévia gerada · {booleanPreview.triangles.toLocaleString('pt-BR')} triângulos
+                      </div>
+                      <button type="button" className="cad-modeling-action" onClick={confirmBoolean}>Confirmar e criar nova peça</button>
+                      <button type="button" className="cad-analysis-clear" onClick={cancelBoolean}>Cancelar prévia</button>
+                    </div>
+                  )}
+                  {booleanError && <p className="cad-analysis-error" role="alert">{booleanError}</p>}
+                  {modelingMessage && <span className="cad-modeling-status" role="status">{modelingMessage}</span>}
                 </div>
               )}
               {workspaceMode === 'model' && activeInspectorTool === 'export' && (
