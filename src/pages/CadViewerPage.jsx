@@ -472,269 +472,33 @@ export default function CadViewerPage() {
   const currentThicknessPart = selectedParts[0]?.id || '';
   const busyOrNotReady = !ready || busy;
 
-  return (
-    <div className="cad-page apple-test">
-      <Helmet>
-        <title>Visualizador 3D — STL, OBJ, PLY e STEP | Matheus Filgueiras</title>
-        <meta name="description" content="Visualizador CAD 3D gratuito no navegador. Abra arquivos STL, OBJ, PLY e STEP, examine peças, alterne vistas, confira dimensões e faça medições sem editar o modelo." />
-      </Helmet>
-      <Seo
-        title="Visualizador 3D — STL, OBJ, PLY e STEP | Matheus Filgueiras"
-        description="Visualize STL, OBJ, PLY e STEP em 3D diretamente no navegador, com vistas técnicas, medições e controles CAD."
-        url="https://matheusfilgueiras.com/visualizador3d"
-        siteName="Matheus Filgueiras"
-      />
-      <header className="cad-header">
-        <div className="cad-brand">
-          <a className="cad-home-link" href="/" title="Voltar para o site"><ArrowLeft size={18} /></a>
-          <div className="cad-brand-mark"><Box size={20} strokeWidth={1.7} /></div>
-          <div>
-            <div className="cad-brand-subtitle">MATHEUS FILGUEIRAS / FERRAMENTAS</div>
-            <h1 className="cad-brand-title">Visualizador <span>3D</span></h1>
-          </div>
-        </div>
-        <div className="cad-header-right">
-          <div className="cad-workspace-switch" role="group" aria-label="Modo de trabalho">
-            <button type="button" className={workspaceMode === 'view' ? 'cad-workspace-active' : ''}
-              aria-pressed={workspaceMode === 'view'} onClick={() => switchWorkspace('view')}>Visualizar</button>
-            <button type="button" className={workspaceMode === 'model' ? 'cad-workspace-active' : ''}
-              aria-pressed={workspaceMode === 'model'} onClick={() => switchWorkspace('model')}>Modelar</button>
-          </div>
-        </div>
-      </header>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={FORMATS}
-        multiple
-        aria-label="Selecionar arquivo CAD"
-        className="sr-only"
-        onChange={(event) => {
-          Array.from(event.target.files || []).reduce((chain, file) => chain.then(() => handleFile(file)), Promise.resolve());
-          event.target.value = '';
-        }}
-      />
-
-      <div className={'cad-layout' + (inspectorCollapsed ? ' cad-layout-inspector-collapsed' : '')}>
-        <aside className="cad-sidebar cad-sidebar-left" aria-label="Explorador de modelos">
-          <div className="cad-panel-heading"><Layers3 size={17} /><span>EXPLORADOR</span></div>
-          <div
-            role="button" tabIndex={0}
-            className={'cad-dropzone' + (dragging ? ' cad-dropzone-active' : '')}
-            onClick={openPicker}
-            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPicker(); } }}
-            onDragOver={(event) => { event.preventDefault(); if (!dragging) setDragging(true); }}
-            onDragLeave={(event) => { event.preventDefault(); setDragging(false); }}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              Array.from(event.dataTransfer.files || []).reduce((chain, file) => chain.then(() => handleFile(file)), Promise.resolve());
-            }}
-          >
-            <div className="cad-upload-icon">{busy ? <LoaderCircle className="cad-spin" size={23} /> : <UploadCloud size={23} />}</div>
-            <strong>{busy ? 'Processando modelo…' : 'Adicionar arquivos ou camadas'}</strong>
-            <span>ou clique para selecionar</span>
-            <div className="cad-ext-pills"><span>STL</span><span>OBJ</span><span>PLY</span><span>STEP / STP</span></div>
-            <small>STL, OBJ, PLY e STEP · Até 80 MB por arquivo</small>
-            <small>Coordenadas originais preservadas — ideal para modelos em oclusão.</small>
-          </div>
-          <button type="button" className="cad-demo-button" onClick={loadDemo} disabled={busyOrNotReady}>
-            <Box size={15} /> Carregar modelo de exemplo
-          </button>
-
-          <div className="cad-panel-heading cad-tree-heading"><Layers3 size={17} /><span>ESTRUTURA DO MODELO</span>
-            {hasModel && <b className="cad-count">{model.parts.length}</b>}
-          </div>
-          <div className="cad-tree">
-            {!hasModel ? (
-              <div className="cad-panel-empty">As peças e componentes aparecerão aqui após a importação.</div>
-            ) : (
-              <>
-                {model.layers.map((layer) => (
-                  <div className="cad-layer" key={layer.id}>
-                    <div className={'cad-tree-file' + (selected?.length && layer.partIds.every((id) => selected.some((part) => part.id === id)) ? ' cad-tree-selected' : '')}>
-                      <button type="button" className="cad-layer-name" title={layer.name} onClick={() => viewerRef.current?.selectParts(layer.partIds)}>
-                        <Layers3 size={16} /><span>{layer.name}</span>
-                      </button>
-                      <button type="button" className="cad-visibility" title={layer.visible ? 'Ocultar camada' : 'Mostrar camada'} aria-label={(layer.visible ? 'Ocultar ' : 'Mostrar ') + layer.name} onClick={() => updateLayerVisibility(layer.id, !layer.visible)}>
-                        {layer.visible ? <Eye size={16}/> : <EyeOff size={16}/>}
-                      </button>
-                      <button type="button" className="cad-visibility" title="Remover camada" aria-label={'Remover ' + layer.name} onClick={() => removeLayer(layer.id)}><X size={15}/></button>
-                    </div>
-                    <div className="cad-layer-opacity">
-                      <label htmlFor={'opacity-' + layer.id}>Transparência</label>
-                      <input id={'opacity-' + layer.id} type="range" min="0" max="100" step="1" value={100 - layer.opacity}
-                        onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
-                        onPointerUp={() => viewerRef.current?.endHistoryGesture()}
-                        onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
-                        onBlur={() => viewerRef.current?.endHistoryGesture()}
-                        onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
-                        onKeyUp={() => viewerRef.current?.endHistoryGesture()}
-                        onChange={(event) => updateOpacity(layer.id, 100 - Number(event.target.value))}
-                        aria-label={'Transparência de ' + layer.name} />
-                      <output>{100 - layer.opacity}%</output>
-                    </div>
-                    {model.parts.filter((part) => part.layerId === layer.id).map((part) => (
-                      <div key={part.id} className={'cad-tree-part' + (selected?.some((item) => item.id === part.id) ? ' cad-tree-selected' : '')}>
-                        <button type="button" className="cad-tree-name" onClick={(event) => viewerRef.current?.selectPart(part.id, event.shiftKey)} title={'Selecionar ' + part.name}>
-                          <Box size={15}/><span>{part.name}</span>
-                        </button>
-                        <button type="button" className="cad-visibility" title={'Duplicar ' + part.name} aria-label={'Duplicar ' + part.name} onClick={() => duplicatePart(part.id)}>
-                          <Copy size={15}/>
-                        </button>
-                        <button type="button" className="cad-visibility" title={part.visible ? 'Ocultar peça' : 'Mostrar peça'} aria-label={(part.visible ? 'Ocultar ' : 'Mostrar ') + part.name} onClick={() => setVisibility(part.id, !part.visible)}>
-                          {part.visible ? <Eye size={16}/> : <EyeOff size={16}/>}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-
-
-        </aside>
-
-        <main className="cad-main">
-          <div className="cad-viewport" aria-label="Viewport 3D">
-            <div ref={mountRef} className="cad-canvas-mount" />
-            {!hasModel && !busy && !(workspaceMode === 'model' && activeInspectorTool === 'primitive') && (
-              <div className="cad-viewport-empty">
-                <div className="cad-empty-visual">
-                  <Box size={54} strokeWidth={1} />
-                  <div className="cad-empty-ring cad-empty-ring-one" />
-                  <div className="cad-empty-ring cad-empty-ring-two" />
-                </div>
-                <div className="cad-eyebrow">WORKSPACE CAD / 3D</div>
-                <h2>Seu modelo, de todos os ângulos.</h2>
-                <p>Importe um arquivo para inspecionar geometria, componentes, dimensões e vistas técnicas em um ambiente interativo.</p>
-                <button type="button" className="cad-primary-button" onClick={openPicker} disabled={busyOrNotReady}>
-                  <FileUp size={17} /> Selecionar arquivo 3D
-                </button>
-                <button type="button" className="cad-quiet-button" onClick={loadDemo} disabled={busyOrNotReady}>Ou explorar um modelo de demonstração</button>
-              </div>
-            )}
-            {!hasModel && !busy && workspaceMode === 'model' && activeInspectorTool === 'primitive' && (
-              <div className="cad-draw-empty-hint" aria-hidden="true">Arraste no canvas para criar a primeira peça · Shift = proporcional</div>
-            )}
-            {busy && (
-              <div className="cad-loading" role="status" aria-live="polite">
-                <LoaderCircle size={32} className="cad-spin" />
-                <strong>Preparando seu modelo</strong>
-                <span>Interpretando a geometria localmente…</span>
-              </div>
-            )}
-            {sectionMode && hasModel && (
-              <div className="cad-section-overlay" aria-label="Controles de recorte 3D">
-                {sectionCuts.left > 0 && <div className="cad-section-guide cad-section-guide-vertical" style={{ left: sectionCuts.left + '%' }}/>}
-                {sectionCuts.bottom > 0 && <div className="cad-section-guide cad-section-guide-horizontal" style={{ bottom: sectionCuts.bottom + '%' }}/>}
-                <label className="cad-section-slider cad-section-bottom" title="Recortar horizontalmente da esquerda para a direita">
-                  <span>HORIZONTAL</span>
-                  <input type="range" min="0" max="100" value={sectionCuts.left}
-                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
-                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
-                    onBlur={() => viewerRef.current?.endHistoryGesture()}
-                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
-                    onChange={(event) => changeSectionCut('left', event.target.value)} aria-label="Recorte horizontal da esquerda para a direita"/>
-                </label>
-                <label className="cad-section-slider cad-section-right" title="Recortar verticalmente de baixo para cima">
-                  <span>VERTICAL</span>
-                  <input type="range" min="0" max="100" value={sectionCuts.bottom}
-                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
-                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
-                    onBlur={() => viewerRef.current?.endHistoryGesture()}
-                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
-                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
-                    onChange={(event) => changeSectionCut('bottom', event.target.value)} aria-label="Recorte vertical de baixo para cima"/>
-                </label>
-              </div>
-            )}
-            {error && <div className="cad-error" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Fechar aviso" type="button"><X size={17}/></button></div>}
-            <div className="cad-orientation-light">
-              <CadViewCube
-                cubeRef={cubeRef}
-                ready={ready && !busy}
-                onView={changeView}
-                onRotate={rotateView}
-              />
-              <button type="button" className="cad-light-from-view"
-                disabled={!hasModel || busy || !ready}
-                title="Posicionar a luz principal a partir da vista atual"
-                onClick={() => viewerRef.current?.illuminateFromCurrentView()}>
-                <Sun size={13}/>
-                <span>Iluminar desta vista</span>
-              </button>
-            </div>
-          </div>
-
-        </main>
-
-        <aside className={'cad-sidebar cad-sidebar-right' + (inspectorCollapsed ? ' cad-sidebar-right-collapsed' : '')} aria-label="Propriedades e aparência">
-          {inspectorCollapsed ? (
-            <div className="cad-inspector-rail" aria-label="Ferramentas compactas">
-              <button type="button" title="Expandir propriedades" aria-label="Expandir painel de propriedades" onClick={() => setInspectorCollapsed(false)}><PanelRightOpen size={19}/></button>
-              <span className="cad-rail-divider" aria-hidden="true" />
-              <button type="button" title="Propriedades" aria-label="Abrir propriedades do modelo" onClick={() => { setInspectorCollapsed(false); setActiveInspectorTool('info'); }}><FileBox size={19}/></button>
-              <button type="button" title="Enquadrar modelo" aria-label="Enquadrar modelo" disabled={!hasModel} onClick={() => viewerRef.current?.fit()}><Focus size={19}/></button>
-              <button type="button" title="Vista isométrica" aria-label="Vista isométrica" disabled={!ready} onClick={() => changeView('iso')}><Scan size={19}/></button>
-              <button type="button" title="Medir distância" aria-label="Medir distância" aria-pressed={measureMode} disabled={!hasModel} onClick={() => { setInspectorCollapsed(false); openInspectorTool('measure'); }}><Ruler size={19}/></button>
-              <button type="button" title="Opções de exibição" aria-label="Abrir opções de exibição" onClick={() => { setInspectorCollapsed(false); setActiveInspectorTool('display'); }}><Monitor size={19}/></button>
-              <button type="button" title="Salvar imagem PNG" aria-label="Salvar imagem PNG" disabled={!hasModel} onClick={saveScreenshot}><Download size={19}/></button>
-              <button type="button" title="Ajuda" aria-label="Abrir ajuda" onClick={() => setShowHelp(true)}><CircleHelp size={19}/></button>
-            </div>
-          ) : (
-            <>
-              <div className="cad-panel-heading cad-inspector-heading">
-                <FileBox size={17}/>
-                <span>PROPRIEDADES</span>
-                <button type="button" className="cad-inspector-collapse" aria-label="Recolher painel de propriedades" title="Recolher para a direita" onClick={() => setInspectorCollapsed(true)}><PanelRightClose size={19}/></button>
-              </div>
-              <div className="cad-inspector-tools">
-                <span className="cad-property-label">FERRAMENTAS</span>
-                <div className="cad-inspector-tool-grid">
-                  <button type="button" onClick={() => viewerRef.current?.undo()} disabled={!hasModel || !history.undo} title="Desfazer (Ctrl+Z)"><Undo2 size={17}/><span>Desfazer</span></button>
-                  <button type="button" onClick={() => viewerRef.current?.redo()} disabled={!hasModel || !history.redo} title="Refazer (Ctrl+Y)"><Redo2 size={17}/><span>Refazer</span></button>
-                  <button type="button" onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar (F)"><Focus size={17}/><span>Enquadrar</span></button>
-                  <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
-                  {(workspaceMode === 'model' ? [
-                    ['primitive', 'Criar formas', Shapes, ready],
-                    ['boolean', 'Booleanas', Combine, hasModel],
-                    ['export', 'Exportar', Save, hasModel],
-                    ['info', 'Informações', FileBox, true],
-                    ['translate', 'Posição', Move3D, !!selected?.length],
-                    ['rotate', 'Orientação', Rotate3D, !!selected?.length],
-                    ['scale', 'Escala', Maximize2, !!selected?.length],
-                    ['color', 'Cores', Palette, !!selected?.length],
-                  ] : [
-                    ['info', 'Informações', FileBox, true],
-                    ['measure', 'Medir', Ruler, hasModel],
-                    ['expanded', 'Vista expandida', Expand, hasModel && model.parts.length > 1],
-                    ['section', 'Recorte', Scissors, hasModel],
-                    ['translate', 'Posição', Move3D, !!selected?.length],
-                    ['rotate', 'Orientação', Rotate3D, !!selected?.length],
-                    ['scale', 'Escala', Maximize2, !!selected?.length],
-                    ['color', 'Cores', Palette, !!selected?.length],
-                    ['collision', 'Interferências', ScanSearch, hasModel],
-                    ['thickness', 'Espessura', Layers3, hasModel],
-                    ['display', 'Exibição', Monitor, true],
-                  ]).map(([tool, name, Icon, enabled]) => (
-                    <button type="button" key={tool}
-                      className={activeInspectorTool === tool ? 'cad-tool-active' : ''}
-                      aria-pressed={activeInspectorTool === tool} aria-expanded={activeInspectorTool === tool}
-                      aria-controls="cad-active-tool-panel"
-                      title={name} disabled={!enabled || analysisBusy}
-                      onClick={() => openInspectorTool(tool)}>
-                      <Icon size={17}/><span>{name}</span>
-                    </button>
-                  ))}
-                  <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Capturar PNG"><Download size={17}/><span>Capturar</span></button>
-                </div>
-              </div>
+  const inspectorToolItems = workspaceMode === 'model' ? [
+    ['primitive', 'Criar formas', Shapes, ready],
+    ['boolean', 'Booleanas', Combine, hasModel],
+    ['export', 'Exportar', Save, hasModel],
+    ['info', 'Informações', FileBox, true],
+    ['translate', 'Posição', Move3D, !!selected?.length],
+    ['rotate', 'Orientação', Rotate3D, !!selected?.length],
+    ['scale', 'Escala', Maximize2, !!selected?.length],
+    ['color', 'Cores', Palette, !!selected?.length],
+  ] : [
+    ['info', 'Informações', FileBox, true],
+    ['measure', 'Medir', Ruler, hasModel],
+    ['expanded', 'Vista expandida', Expand, hasModel && model.parts.length > 1],
+    ['section', 'Recorte', Scissors, hasModel],
+    ['translate', 'Posição', Move3D, !!selected?.length],
+    ['rotate', 'Orientação', Rotate3D, !!selected?.length],
+    ['scale', 'Escala', Maximize2, !!selected?.length],
+    ['color', 'Cores', Palette, !!selected?.length],
+    ['collision', 'Interferências', ScanSearch, hasModel],
+    ['thickness', 'Espessura', Layers3, hasModel],
+    ['display', 'Exibição', Monitor, true],
+  ];
+  const inspectorToolRows = [];
+  for (let index = 0; index < inspectorToolItems.length; index += 2) {
+    inspectorToolRows.push(inspectorToolItems.slice(index, index + 2));
+  }
+  const inspectorPanel = (
           <div id="cad-active-tool-panel" className="cad-active-tool-panel">
             {activeInspectorTool && (<>
               <div className="cad-active-tool-heading">
@@ -1045,6 +809,262 @@ export default function CadViewerPage() {
 )}
             </>)}
           </div>
+  );
+
+  return (
+    <div className="cad-page apple-test">
+      <Helmet>
+        <title>Visualizador 3D — STL, OBJ, PLY e STEP | Matheus Filgueiras</title>
+        <meta name="description" content="Visualizador CAD 3D gratuito no navegador. Abra arquivos STL, OBJ, PLY e STEP, examine peças, alterne vistas, confira dimensões e faça medições sem editar o modelo." />
+      </Helmet>
+      <Seo
+        title="Visualizador 3D — STL, OBJ, PLY e STEP | Matheus Filgueiras"
+        description="Visualize STL, OBJ, PLY e STEP em 3D diretamente no navegador, com vistas técnicas, medições e controles CAD."
+        url="https://matheusfilgueiras.com/visualizador3d"
+        siteName="Matheus Filgueiras"
+      />
+      <header className="cad-header">
+        <div className="cad-brand">
+          <a className="cad-home-link" href="/" title="Voltar para o site"><ArrowLeft size={18} /></a>
+          <div className="cad-brand-mark"><Box size={20} strokeWidth={1.7} /></div>
+          <div>
+            <div className="cad-brand-subtitle">MATHEUS FILGUEIRAS / FERRAMENTAS</div>
+            <h1 className="cad-brand-title">Visualizador <span>3D</span></h1>
+          </div>
+        </div>
+        <div className="cad-header-right">
+          <div className="cad-workspace-switch" role="group" aria-label="Modo de trabalho">
+            <button type="button" className={workspaceMode === 'view' ? 'cad-workspace-active' : ''}
+              aria-pressed={workspaceMode === 'view'} onClick={() => switchWorkspace('view')}>Visualizar</button>
+            <button type="button" className={workspaceMode === 'model' ? 'cad-workspace-active' : ''}
+              aria-pressed={workspaceMode === 'model'} onClick={() => switchWorkspace('model')}>Modelar</button>
+          </div>
+        </div>
+      </header>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={FORMATS}
+        multiple
+        aria-label="Selecionar arquivo CAD"
+        className="sr-only"
+        onChange={(event) => {
+          Array.from(event.target.files || []).reduce((chain, file) => chain.then(() => handleFile(file)), Promise.resolve());
+          event.target.value = '';
+        }}
+      />
+
+      <div className={'cad-layout' + (inspectorCollapsed ? ' cad-layout-inspector-collapsed' : '')}>
+        <aside className="cad-sidebar cad-sidebar-left" aria-label="Explorador de modelos">
+          <div className="cad-panel-heading"><Layers3 size={17} /><span>EXPLORADOR</span></div>
+          <div
+            role="button" tabIndex={0}
+            className={'cad-dropzone' + (dragging ? ' cad-dropzone-active' : '')}
+            onClick={openPicker}
+            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPicker(); } }}
+            onDragOver={(event) => { event.preventDefault(); if (!dragging) setDragging(true); }}
+            onDragLeave={(event) => { event.preventDefault(); setDragging(false); }}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              Array.from(event.dataTransfer.files || []).reduce((chain, file) => chain.then(() => handleFile(file)), Promise.resolve());
+            }}
+          >
+            <div className="cad-upload-icon">{busy ? <LoaderCircle className="cad-spin" size={23} /> : <UploadCloud size={23} />}</div>
+            <strong>{busy ? 'Processando modelo…' : 'Adicionar arquivos ou camadas'}</strong>
+            <span>ou clique para selecionar</span>
+            <div className="cad-ext-pills"><span>STL</span><span>OBJ</span><span>PLY</span><span>STEP / STP</span></div>
+            <small>STL, OBJ, PLY e STEP · Até 80 MB por arquivo</small>
+            <small>Coordenadas originais preservadas — ideal para modelos em oclusão.</small>
+          </div>
+          <button type="button" className="cad-demo-button" onClick={loadDemo} disabled={busyOrNotReady}>
+            <Box size={15} /> Carregar modelo de exemplo
+          </button>
+
+          <div className="cad-panel-heading cad-tree-heading"><Layers3 size={17} /><span>ESTRUTURA DO MODELO</span>
+            {hasModel && <b className="cad-count">{model.parts.length}</b>}
+          </div>
+          <div className="cad-tree">
+            {!hasModel ? (
+              <div className="cad-panel-empty">As peças e componentes aparecerão aqui após a importação.</div>
+            ) : (
+              <>
+                {model.layers.map((layer) => (
+                  <div className="cad-layer" key={layer.id}>
+                    <div className={'cad-tree-file' + (selected?.length && layer.partIds.every((id) => selected.some((part) => part.id === id)) ? ' cad-tree-selected' : '')}>
+                      <button type="button" className="cad-layer-name" title={layer.name} onClick={() => viewerRef.current?.selectParts(layer.partIds)}>
+                        <Layers3 size={16} /><span>{layer.name}</span>
+                      </button>
+                      <button type="button" className="cad-visibility" title={layer.visible ? 'Ocultar camada' : 'Mostrar camada'} aria-label={(layer.visible ? 'Ocultar ' : 'Mostrar ') + layer.name} onClick={() => updateLayerVisibility(layer.id, !layer.visible)}>
+                        {layer.visible ? <Eye size={16}/> : <EyeOff size={16}/>}
+                      </button>
+                      <button type="button" className="cad-visibility" title="Remover camada" aria-label={'Remover ' + layer.name} onClick={() => removeLayer(layer.id)}><X size={15}/></button>
+                    </div>
+                    <div className="cad-layer-opacity">
+                      <label htmlFor={'opacity-' + layer.id}>Transparência</label>
+                      <input id={'opacity-' + layer.id} type="range" min="0" max="100" step="1" value={100 - layer.opacity}
+                        onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                        onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                        onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                        onBlur={() => viewerRef.current?.endHistoryGesture()}
+                        onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                        onKeyUp={() => viewerRef.current?.endHistoryGesture()}
+                        onChange={(event) => updateOpacity(layer.id, 100 - Number(event.target.value))}
+                        aria-label={'Transparência de ' + layer.name} />
+                      <output>{100 - layer.opacity}%</output>
+                    </div>
+                    {model.parts.filter((part) => part.layerId === layer.id).map((part) => (
+                      <div key={part.id} className={'cad-tree-part' + (selected?.some((item) => item.id === part.id) ? ' cad-tree-selected' : '')}>
+                        <button type="button" className="cad-tree-name" onClick={(event) => viewerRef.current?.selectPart(part.id, event.shiftKey)} title={'Selecionar ' + part.name}>
+                          <Box size={15}/><span>{part.name}</span>
+                        </button>
+                        <button type="button" className="cad-visibility" title={'Duplicar ' + part.name} aria-label={'Duplicar ' + part.name} onClick={() => duplicatePart(part.id)}>
+                          <Copy size={15}/>
+                        </button>
+                        <button type="button" className="cad-visibility" title={part.visible ? 'Ocultar peça' : 'Mostrar peça'} aria-label={(part.visible ? 'Ocultar ' : 'Mostrar ') + part.name} onClick={() => setVisibility(part.id, !part.visible)}>
+                          {part.visible ? <Eye size={16}/> : <EyeOff size={16}/>}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+
+        </aside>
+
+        <main className="cad-main">
+          <div className="cad-viewport" aria-label="Viewport 3D">
+            <div ref={mountRef} className="cad-canvas-mount" />
+            {!hasModel && !busy && !(workspaceMode === 'model' && activeInspectorTool === 'primitive') && (
+              <div className="cad-viewport-empty">
+                <div className="cad-empty-visual">
+                  <Box size={54} strokeWidth={1} />
+                  <div className="cad-empty-ring cad-empty-ring-one" />
+                  <div className="cad-empty-ring cad-empty-ring-two" />
+                </div>
+                <div className="cad-eyebrow">WORKSPACE CAD / 3D</div>
+                <h2>Seu modelo, de todos os ângulos.</h2>
+                <p>Importe um arquivo para inspecionar geometria, componentes, dimensões e vistas técnicas em um ambiente interativo.</p>
+                <button type="button" className="cad-primary-button" onClick={openPicker} disabled={busyOrNotReady}>
+                  <FileUp size={17} /> Selecionar arquivo 3D
+                </button>
+                <button type="button" className="cad-quiet-button" onClick={loadDemo} disabled={busyOrNotReady}>Ou explorar um modelo de demonstração</button>
+              </div>
+            )}
+            {!hasModel && !busy && workspaceMode === 'model' && activeInspectorTool === 'primitive' && (
+              <div className="cad-draw-empty-hint" aria-hidden="true">Arraste no canvas para criar a primeira peça · Shift = proporcional</div>
+            )}
+            {busy && (
+              <div className="cad-loading" role="status" aria-live="polite">
+                <LoaderCircle size={32} className="cad-spin" />
+                <strong>Preparando seu modelo</strong>
+                <span>Interpretando a geometria localmente…</span>
+              </div>
+            )}
+            {sectionMode && hasModel && (
+              <div className="cad-section-overlay" aria-label="Controles de recorte 3D">
+                {sectionCuts.left > 0 && <div className="cad-section-guide cad-section-guide-vertical" style={{ left: sectionCuts.left + '%' }}/>}
+                {sectionCuts.bottom > 0 && <div className="cad-section-guide cad-section-guide-horizontal" style={{ bottom: sectionCuts.bottom + '%' }}/>}
+                <label className="cad-section-slider cad-section-bottom" title="Recortar horizontalmente da esquerda para a direita">
+                  <span>HORIZONTAL</span>
+                  <input type="range" min="0" max="100" value={sectionCuts.left}
+                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                    onBlur={() => viewerRef.current?.endHistoryGesture()}
+                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
+                    onChange={(event) => changeSectionCut('left', event.target.value)} aria-label="Recorte horizontal da esquerda para a direita"/>
+                </label>
+                <label className="cad-section-slider cad-section-right" title="Recortar verticalmente de baixo para cima">
+                  <span>VERTICAL</span>
+                  <input type="range" min="0" max="100" value={sectionCuts.bottom}
+                    onPointerDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onPointerUp={() => viewerRef.current?.endHistoryGesture()}
+                    onPointerCancel={() => viewerRef.current?.endHistoryGesture()}
+                    onBlur={() => viewerRef.current?.endHistoryGesture()}
+                    onKeyDown={() => viewerRef.current?.beginHistoryGesture()}
+                    onKeyUp={() => viewerRef.current?.endHistoryGesture()}
+                    onChange={(event) => changeSectionCut('bottom', event.target.value)} aria-label="Recorte vertical de baixo para cima"/>
+                </label>
+              </div>
+            )}
+            {error && <div className="cad-error" role="alert"><span>{error}</span><button onClick={() => setError('')} aria-label="Fechar aviso" type="button"><X size={17}/></button></div>}
+            <div className="cad-orientation-light">
+              <CadViewCube
+                cubeRef={cubeRef}
+                ready={ready && !busy}
+                onView={changeView}
+                onRotate={rotateView}
+              />
+              <button type="button" className="cad-light-from-view"
+                disabled={!hasModel || busy || !ready}
+                title="Posicionar a luz principal a partir da vista atual"
+                onClick={() => viewerRef.current?.illuminateFromCurrentView()}>
+                <Sun size={13}/>
+                <span>Iluminar desta vista</span>
+              </button>
+            </div>
+          </div>
+
+        </main>
+
+        <aside className={'cad-sidebar cad-sidebar-right' + (inspectorCollapsed ? ' cad-sidebar-right-collapsed' : '')} aria-label="Propriedades e aparência">
+          {inspectorCollapsed ? (
+            <div className="cad-inspector-rail" aria-label="Ferramentas compactas">
+              <button type="button" title="Expandir propriedades" aria-label="Expandir painel de propriedades" onClick={() => setInspectorCollapsed(false)}><PanelRightOpen size={19}/></button>
+              <span className="cad-rail-divider" aria-hidden="true" />
+              <button type="button" title="Propriedades" aria-label="Abrir propriedades do modelo" onClick={() => { setInspectorCollapsed(false); setActiveInspectorTool('info'); }}><FileBox size={19}/></button>
+              <button type="button" title="Enquadrar modelo" aria-label="Enquadrar modelo" disabled={!hasModel} onClick={() => viewerRef.current?.fit()}><Focus size={19}/></button>
+              <button type="button" title="Vista isométrica" aria-label="Vista isométrica" disabled={!ready} onClick={() => changeView('iso')}><Scan size={19}/></button>
+              <button type="button" title="Medir distância" aria-label="Medir distância" aria-pressed={measureMode} disabled={!hasModel} onClick={() => { setInspectorCollapsed(false); openInspectorTool('measure'); }}><Ruler size={19}/></button>
+              <button type="button" title="Opções de exibição" aria-label="Abrir opções de exibição" onClick={() => { setInspectorCollapsed(false); setActiveInspectorTool('display'); }}><Monitor size={19}/></button>
+              <button type="button" title="Salvar imagem PNG" aria-label="Salvar imagem PNG" disabled={!hasModel} onClick={saveScreenshot}><Download size={19}/></button>
+              <button type="button" title="Ajuda" aria-label="Abrir ajuda" onClick={() => setShowHelp(true)}><CircleHelp size={19}/></button>
+            </div>
+          ) : (
+            <>
+              <div className="cad-panel-heading cad-inspector-heading">
+                <FileBox size={17}/>
+                <span>PROPRIEDADES</span>
+                <button type="button" className="cad-inspector-collapse" aria-label="Recolher painel de propriedades" title="Recolher para a direita" onClick={() => setInspectorCollapsed(true)}><PanelRightClose size={19}/></button>
+              </div>
+              <div className="cad-inspector-tools">
+                <span className="cad-property-label">FERRAMENTAS</span>
+                <div className="cad-inspector-tool-list">
+                  <div className="cad-inspector-tool-grid">
+                    <button type="button" onClick={() => viewerRef.current?.undo()} disabled={!hasModel || !history.undo} title="Desfazer (Ctrl+Z)"><Undo2 size={17}/><span>Desfazer</span></button>
+                    <button type="button" onClick={() => viewerRef.current?.redo()} disabled={!hasModel || !history.redo} title="Refazer (Ctrl+Y)"><Redo2 size={17}/><span>Refazer</span></button>
+                    <button type="button" onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar (F)"><Focus size={17}/><span>Enquadrar</span></button>
+                    <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
+                  </div>
+                  {inspectorToolRows.map((tools, index) => (
+                    <React.Fragment key={'tool-row-' + index}>
+                      <div className="cad-inspector-tool-grid">
+                        {tools.map(([tool, name, Icon, enabled]) => (
+                          <button type="button" key={tool}
+                            className={activeInspectorTool === tool ? 'cad-tool-active' : ''}
+                            aria-pressed={activeInspectorTool === tool}
+                            aria-expanded={activeInspectorTool === tool}
+                            aria-controls={activeInspectorTool === tool ? 'cad-active-tool-panel' : undefined}
+                            title={name} disabled={!enabled || analysisBusy || booleanBusy}
+                            onClick={() => openInspectorTool(tool)}>
+                            <Icon size={17}/><span>{name}</span>
+                          </button>
+                        ))}
+                      </div>
+                      {activeInspectorTool && tools.some(([tool]) => tool === activeInspectorTool) && inspectorPanel}
+                    </React.Fragment>
+                  ))}
+                  <div className="cad-inspector-tool-grid">
+                    <button type="button" onClick={saveScreenshot} disabled={!hasModel} title="Capturar PNG"><Download size={17}/><span>Capturar</span></button>
+                  </div>
+                </div>
+              </div>
           <div className="cad-inspector-help">
             <button type="button" onClick={() => setShowHelp(true)}><CircleHelp size={17}/> Ajuda e orientações</button>
           </div>
