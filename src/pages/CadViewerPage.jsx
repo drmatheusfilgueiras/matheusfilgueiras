@@ -560,7 +560,7 @@ export default function CadViewerPage() {
         <main className="cad-main">
           <div className="cad-viewport" aria-label="Viewport 3D">
             <div ref={mountRef} className="cad-canvas-mount" />
-            {!hasModel && !busy && (
+            {!hasModel && !busy && !(workspaceMode === 'model' && activeInspectorTool === 'primitive') && (
               <div className="cad-viewport-empty">
                 <div className="cad-empty-visual">
                   <Box size={54} strokeWidth={1} />
@@ -575,6 +575,9 @@ export default function CadViewerPage() {
                 </button>
                 <button type="button" className="cad-quiet-button" onClick={loadDemo} disabled={busyOrNotReady}>Ou explorar um modelo de demonstração</button>
               </div>
+            )}
+            {!hasModel && !busy && workspaceMode === 'model' && activeInspectorTool === 'primitive' && (
+              <div className="cad-draw-empty-hint" aria-hidden="true">Arraste no canvas para criar a primeira peça · Shift = proporcional</div>
             )}
             {busy && (
               <div className="cad-loading" role="status" aria-live="polite">
