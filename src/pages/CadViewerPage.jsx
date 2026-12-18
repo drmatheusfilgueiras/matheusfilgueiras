@@ -5,6 +5,7 @@ import {
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
   Copy, Expand, Palette, ScanSearch, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
+  Shapes, Save,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -42,6 +43,13 @@ export default function CadViewerPage() {
   const [projection, setProjection] = useState('perspective');
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [activeInspectorTool, setActiveInspectorTool] = useState('info');
+  const [workspaceMode, setWorkspaceMode] = useState('view');
+  const [primitiveType, setPrimitiveType] = useState('box');
+  const [primitiveSize, setPrimitiveSize] = useState('20');
+  const [exportFormat, setExportFormat] = useState('stl');
+  const [exportSelectedOnly, setExportSelectedOnly] = useState(false);
+  const [modelingBusy, setModelingBusy] = useState(false);
+  const [modelingMessage, setModelingMessage] = useState('');
   const [grid, setGrid] = useState(true);
   const [axes, setAxes] = useState(true);
   const [edges, setEdges] = useState(false);
@@ -225,6 +233,58 @@ export default function CadViewerPage() {
     setMeasurement(null);
     if (value) setTransformMode(null);
   };
+  const switchWorkspace = (next) => {
+    if (workspaceMode === next) return;
+    setWorkspaceMode(next);
+    setActiveInspectorTool(next === 'model' ? 'primitive' : 'info');
+    if (measureMode) changeMeasure(false);
+    viewerRef.current?.setTransformMode(null);
+    setTransformMode(null);
+    setModelingMessage('');
+  };
+
+  const insertPrimitive = async () => {
+    const engine = viewerRef.current;
+    if (!engine || modelingBusy) return;
+    setModelingMessage('');
+    setModelingBusy(true);
+    try {
+      const size = Number(primitiveSize);
+      if (!Number.isFinite(size) || size <= 0) throw new Error('Informe um tamanho positivo.');
+      const info = await engine.insertPrimitive(primitiveType, size);
+      if (!aliveRef.current) return;
+      setModel(info);
+      setFilename('Modelagem');
+      setSelected(engine.parts.filter((part) => engine.selectedIds.has(part.id))
+        .map((part) => ({ id: part.id, name: part.name })));
+      setModelingMessage('Forma criada. Você pode mover, rotacionar ou desfazer.');
+    } catch (error) {
+      if (aliveRef.current) setModelingMessage(error?.message || 'Não foi possível criar a forma.');
+    } finally { if (aliveRef.current) setModelingBusy(false); }
+  };
+
+  const downloadModel = async () => {
+    const engine = viewerRef.current;
+    if (!engine || modelingBusy) return;
+    setModelingBusy(true);
+    setModelingMessage('');
+    try {
+      const blob = await engine.exportModel(exportFormat, exportSelectedOnly);
+      if (!aliveRef.current) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'modelagem-3d.' + exportFormat;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setModelingMessage('Arquivo preparado para download.');
+    } catch (error) {
+      if (aliveRef.current) setModelingMessage(error?.message || 'Falha ao exportar.');
+    } finally { if (aliveRef.current) setModelingBusy(false); }
+  };
+
   const openInspectorTool = (tool) => {
     const next = activeInspectorTool === tool ? null : tool;
     setActiveInspectorTool(next);
@@ -400,7 +460,12 @@ export default function CadViewerPage() {
           </div>
         </div>
         <div className="cad-header-right">
-          {/* A importação e a ajuda ficam nos painéis laterais. */}
+          <div className="cad-workspace-switch" role="group" aria-label="Modo de trabalho">
+            <button type="button" className={workspaceMode === 'view' ? 'cad-workspace-active' : ''}
+              aria-pressed={workspaceMode === 'view'} onClick={() => switchWorkspace('view')}>Visualizar</button>
+            <button type="button" className={workspaceMode === 'model' ? 'cad-workspace-active' : ''}
+              aria-pressed={workspaceMode === 'model'} onClick={() => switchWorkspace('model')}>Modelar</button>
+          </div>
         </div>
       </header>
 
@@ -599,7 +664,15 @@ export default function CadViewerPage() {
                   <button type="button" onClick={() => viewerRef.current?.redo()} disabled={!hasModel || !history.redo} title="Refazer (Ctrl+Y)"><Redo2 size={17}/><span>Refazer</span></button>
                   <button type="button" onClick={() => viewerRef.current?.fit()} disabled={!hasModel} title="Enquadrar (F)"><Focus size={17}/><span>Enquadrar</span></button>
                   <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
-                  {[
+                  {(workspaceMode === 'model' ? [
+                    ['primitive', 'Criar formas', Shapes, ready],
+                    ['export', 'Exportar', Save, hasModel],
+                    ['info', 'Informações', FileBox, true],
+                    ['translate', 'Posição', Move3D, !!selected?.length],
+                    ['rotate', 'Orientação', Rotate3D, !!selected?.length],
+                    ['scale', 'Escala', Maximize2, !!selected?.length],
+                    ['color', 'Cores', Palette, !!selected?.length],
+                  ] : [
                     ['info', 'Informações', FileBox, true],
                     ['measure', 'Medir', Ruler, hasModel],
                     ['expanded', 'Vista expandida', Expand, hasModel && model.parts.length > 1],
@@ -611,7 +684,7 @@ export default function CadViewerPage() {
                     ['collision', 'Interferências', ScanSearch, analysisParts.length > 1],
                     ['thickness', 'Espessura', Layers3, hasModel],
                     ['display', 'Exibição', Monitor, true],
-                  ].map(([tool, name, Icon, enabled]) => (
+                  ]).map(([tool, name, Icon, enabled]) => (
                     <button type="button" key={tool}
                       className={activeInspectorTool === tool ? 'cad-tool-active' : ''}
                       aria-pressed={activeInspectorTool === tool} aria-expanded={activeInspectorTool === tool}
@@ -628,7 +701,7 @@ export default function CadViewerPage() {
             {activeInspectorTool && (<>
               <div className="cad-active-tool-heading">
                 <strong>{({
-                  info: 'Informações do modelo', measure: 'Medições avançadas',
+                  info: 'Informações do modelo', primitive: 'Criar formas', export: 'Exportar modelos', measure: 'Medições avançadas',
                   expanded: 'Vista expandida', section: 'Recorte',
                   translate: 'Posição', rotate: 'Orientação', scale: 'Escala',
                   color: 'Cores do objeto', collision: 'Detector de interferências',
@@ -637,6 +710,40 @@ export default function CadViewerPage() {
                 <button type="button" aria-label="Fechar ferramenta" title="Fechar ferramenta"
                   onClick={() => openInspectorTool(activeInspectorTool)}><X size={16}/></button>
               </div>
+              {workspaceMode === 'model' && activeInspectorTool === 'primitive' && (
+                <div className="cad-modeling-panel">
+                  <label htmlFor="cad-primitive-type" className="cad-property-label">TIPO DE FORMA</label>
+                  <select id="cad-primitive-type" value={primitiveType}
+                    onChange={(event) => setPrimitiveType(event.target.value)}>
+                    <option value="box">Cubo</option><option value="sphere">Esfera</option>
+                    <option value="cylinder">Cilindro</option><option value="cone">Cone</option>
+                  </select>
+                  <label htmlFor="cad-primitive-size" className="cad-property-label">DIMENSÃO PRINCIPAL ({currentUnit})</label>
+                  <input id="cad-primitive-size" type="number" min="0.01" max="100000" step="1"
+                    value={primitiveSize} onChange={(event) => setPrimitiveSize(event.target.value)}/>
+                  <button type="button" className="cad-modeling-action" disabled={!ready || modelingBusy}
+                    onClick={insertPrimitive}>Criar forma</button>
+                  <p>As formas surgem na origem global (0, 0, 0), preservando a posição dos arquivos já abertos. Ajuste com a ferramenta Posição.</p>
+                  {modelingMessage && <span role="status" className="cad-modeling-status">{modelingMessage}</span>}
+                </div>
+              )}
+              {workspaceMode === 'model' && activeInspectorTool === 'export' && (
+                <div className="cad-modeling-panel">
+                  <label htmlFor="cad-export-format" className="cad-property-label">FORMATO DE SAÍDA</label>
+                  <select id="cad-export-format" value={exportFormat} onChange={(event) => setExportFormat(event.target.value)}>
+                    <option value="stl">STL binário — geometria</option>
+                    <option value="ply">PLY binário — geometria e cores por vértice</option>
+                  </select>
+                  <label className="cad-modeling-check">
+                    <input type="checkbox" checked={exportSelectedOnly} onChange={(event) => setExportSelectedOnly(event.target.checked)}/>
+                    Exportar somente a seleção
+                  </label>
+                  <button type="button" className="cad-modeling-action" disabled={!hasModel || modelingBusy}
+                    onClick={downloadModel}>Exportar arquivo</button>
+                  <p>Exportação na posição global atual, sem centralização automática. Peças ocultas não são exportadas. STL não armazena cores nem unidades.</p>
+                  {modelingMessage && <span role="status" className="cad-modeling-status">{modelingMessage}</span>}
+                </div>
+              )}
               {activeInspectorTool === 'info' && (
                 <div className="cad-properties">
                   {!hasModel ? <p className="cad-unit-note">Abra um arquivo para consultar as dimensões.</p> : (<>
