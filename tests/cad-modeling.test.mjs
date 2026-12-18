@@ -37,8 +37,15 @@ test('export respects world coordinates, visibility, selection and source matric
   assert.deepEqual(exportRoot.children[0].matrix.elements.slice(12, 15), [245, -100, 45]);
   const stl = await exportCadMeshes(exportRoot, 'stl');
   assert.ok(stl.size > 84);
-  const ply = await exportCadMeshes(exportRoot, 'ply');
-  assert.ok(ply.size > 60);
+  const priorRAF = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  try {
+    const ply = await exportCadMeshes(exportRoot, 'ply');
+    assert.ok(ply.size > 60);
+  } finally {
+    if (priorRAF) globalThis.requestAnimationFrame = priorRAF;
+    else delete globalThis.requestAnimationFrame;
+  }
   layer.visible = false;
   assert.throws(() => collectExportMeshes([part], [layer]), /peças visíveis/);
   layer.visible = true;
