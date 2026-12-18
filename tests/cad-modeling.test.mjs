@@ -102,3 +102,11 @@ test('proportional Shift constrains dimensions without editing other models', as
   assert.match(engine, /this\.scene\.remove\(drag\.preview\)/);
   assert.match(engine, /this\.controls\.target\)/);
 });
+
+test('empty modeling workspace permits pointer drawing and avoids blocking overlay', async () => {
+  const page = await source('src/pages/CadViewerPage.jsx');
+  assert.match(page, /!\(workspaceMode === 'model' && activeInspectorTool === 'primitive'\)/);
+  assert.match(page, /cad-draw-empty-hint/);
+  assert.match(page, /onPrimitiveCreated: \(info\) =>/);
+  assert.match(page, /onPrimitiveDrawing: \(drawing\) =>/);
+});
