@@ -539,3 +539,22 @@
 .cad-active-tool-panel .cad-control-block { padding: 16px 17px 20px; }
 .cad-active-tool-panel .cad-unit-note { margin-top: 3px; }
 @media (max-width: 1350px) { .cad-inspector-tool-grid { gap: 6px; } }
+
+/* Phase 1: a distinct modeling workspace without introducing a second CAD canvas. */
+.cad-workspace-switch { display: flex; gap: 3px; padding: 4px; border: 1px solid rgba(172,198,225,.26); border-radius: 11px; background: rgba(10,27,45,.56); }
+.cad-workspace-switch button { padding: 9px 17px; border-radius: 8px; font-size: 12px; font-weight: 750; color: #bfd0e5; white-space: nowrap; }
+.cad-workspace-switch button.cad-workspace-active { background: #e8f2ff; color: #175d9f; box-shadow: 0 2px 9px #07182d30; }
+.cad-workspace-switch button:focus-visible { outline: 2px solid #9ec5fa; outline-offset: 2px; }
+.cad-modeling-panel { display: grid; gap: 12px; padding: 17px; }
+.cad-modeling-panel select, .cad-modeling-panel input[type="number"] { min-width: 0; width: 100%; border: 1px solid #d7e4f0; background: #f8fbfe; color: #2a455e; padding: 10px; border-radius: 9px; font-size: 12px; }
+.cad-modeling-panel .cad-property-label { display: block; margin-bottom: -6px; }
+.cad-modeling-action { background: #0869d2; color: #fff; border-radius: 9px; padding: 11px 12px; font-size: 12px; font-weight: 800; }
+.cad-modeling-action:hover:not(:disabled) { background: #075dbb; }
+.cad-modeling-action:disabled { opacity: .5; cursor: not-allowed; }
+.cad-modeling-panel p { color: #8192a6; font-size: 11px; line-height: 1.6; margin: 0; }
+.cad-modeling-check { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #526d87; }
+.cad-modeling-check input { accent-color: #0869d2; }
+.cad-modeling-status { padding: 10px 12px; background: #eef6ff; border: 1px solid #cfdfef; color: #245d91; border-radius: 8px; font-size: 11px; line-height: 1.4; }
+@media (max-width: 720px) {
+  .cad-workspace-switch button { padding: 7px 10px; font-size: 11px; }
+}
