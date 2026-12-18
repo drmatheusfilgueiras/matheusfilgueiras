@@ -137,7 +137,7 @@ A mesma página `/visualizador3d` passou a oferecer dois modos de interface no c
 - `src/lib/cadModeling.js`: núcleo de criação de geometrias simples, seleção dos objetos para exportação e serialização. Não altera o material ou a malha de origem; utiliza matrizes de mundo.
 - `src/lib/cadEngine.js`: integra o núcleo ao motor, utiliza camadas e seleção já existentes e registra inserções no histórico. O registro de histórico foi expandido para tratar camadas adicionadas depois de uma captura anterior.
 - `src/pages/CadViewerPage.jsx`: alternância de modos e painéis contextuais de criação e exportação; `CadViewerPage.css`: aparência correspondente.
-- **Etapa 2 (não implementada ainda)**: união, diferença e interseção entre malhas, com pré-visualização e validação de superfícies.
+- **Etapa 2 (primeira implementação)**: união, diferença e interseção entre malhas fechadas, com pré-visualização, confirmação não destrutiva, histórico e validação básica da topologia.
 - **Etapa 3 (não implementada ainda)**: pincéis de escultura (suavizar, inflar, desinflar, puxar, empurrar, achatar), com edição de geometria em cópia, armazenamento de estados e limites de desempenho.
 - **Etapa 4 (não implementada ainda)**: corte permanente, separação de malhas, fechamento de superfícies e reparo.
 
@@ -151,3 +151,20 @@ No modo **Modelar**, abra **Criar formas**, escolha cubo, esfera, cilindro ou co
 A forma é criada **sobre a mesa global XY (Z = 0)**, independentemente da orientação da câmera. O eixo vertical de todos os objetos é sempre **Z**, nunca a direção da visualização. A posição horizontal acompanha o arraste projetado sobre a mesa; a base permanece apoiada em Z = 0. Para caixas e esferas sem Shift, o arraste define as dimensões X/Y e a altura Z inicial é 60% da maior dimensão; para cilindros e cones, o deslocamento X determina o diâmetro e o deslocamento Y determina a altura real ao longo do eixo Z. Shift iguala as dimensões relevantes. É possível refinar a altura posteriormente pela ferramenta **Escala**. A operação não desloca escaneamentos importados e mantém suas coordenadas. O gesto captura o ponteiro e suspende temporariamente a órbita.
 
 A forma confirmada vira camada independente e entra no histórico de desfazer/refazer. A criação não modifica outras geometrias e preserva sua relação espacial. O modo de desenho permanece ativo até escolher outra ferramenta, permitindo repetir o gesto para criar mais objetos.
+
+
+## Modelador 3D — Etapa 2: operações booleanas
+
+No modo **Modelar**, abra a ferramenta **Booleanas**, escolha **Diferença (A − B)**, **União (A + B)** ou **Interseção (A ∩ B)**, selecione duas peças visíveis e pressione **Pré-visualizar resultado**. A prévia aparece destacada em azul, enquanto os objetos A e B ficam temporariamente ocultos. **Cancelar prévia** devolve a cena à aparência anterior, sem qualquer alteração no modelo ou no histórico. **Confirmar e criar nova peça** acrescenta uma malha independente e mantém A e B no explorador de peças, ocultas (e recuperáveis). **Ctrl+Z** restaura a situação anterior, inclusive as peças originais, e **Ctrl+Y** refaz.
+
+O cálculo considera as matrizes globais das malhas e não recentraliza as coordenadas: os arquivos odontológicos alinhados em oclusão conservam o mesmo sistema espacial. As malhas são tratadas em cópias temporárias; nenhuma malha original é recortada. Exportações STL/PLY do conjunto usam a malha booleana já consolidada e respeitam a visibilidade das peças.
+
+### Limites e segurança
+
+- Motor: `three-bvh-csg` com `three-mesh-bvh`, carregados apenas ao abrir uma operação booleana. O projeto usa `three-bvh-csg@0.0.19` com `three-mesh-bvh@0.9.18`.
+- Somente operações entre **duas malhas triangulares fechadas e com orientação consistente**. A checagem inicial quantiza posições próximas e verifica as incidências das arestas. Arquivos com bordas abertas, buracos, faces degeneradas ou topologia não-manifold são recusados, com mensagem explicativa.
+- Limite inicial de **80 mil triângulos por peça** e **320 mil triângulos no resultado**, para limitar o consumo de memória e o risco de travamento do navegador. Isso significa que malhas de scanner odontológico muito densas precisarão de uma etapa posterior de reparo/simplificação; **não** há simplificação automática nesta etapa.
+- Os atributos do resultado são normalizados e o intervalo de desenho é eliminado antes da exportação, evitando erros de serialização associados a buffers reservados de CSG.
+- A implementação não assegura resultados clinicamente validados: casos tangentes, superfícies auto-intersectantes, defeitos sutis e operações numericamente instáveis ainda podem produzir erros. Uma malha pós-CSG também passa por verificação topológica. Testar os resultados em software independente antes de fabricar peças.
+
+**Testes importantes para homologação:** subtrair um cilindro de um cubo com ambos em posições diferentes da origem; confirmar que o furo atravessa o sólido; desfazer e refazer; exportar STL e reimportar; testar união e interseção entre cubos sobrepostos; testar dois modelos fechados distantes da origem (coordenadas de paciente); rejeitar superfícies abertas e malhas de scanner com furos; testar cancelamento da prévia; testar a mesma sequência com vista isométrica e lateral.
