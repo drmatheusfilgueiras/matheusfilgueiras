@@ -1472,11 +1472,12 @@ export class CadEngine {
   }
 
   selectParts(ids) {
-    const requested = new Set(ids.map(String));
-    this.selectedIds = new Set(this.parts
-      .filter((part) => requested.has(part.id) && !part.deleted && part.object.visible &&
+    const selectable = new Set(this.parts
+      .filter((part) => !part.deleted && part.object.visible &&
         this.layers.find((layer) => layer.id === part.layerId && !layer.deleted)?.visible)
       .map((part) => part.id));
+    // Selection order is intentional: first click is A; Shift + click is B.
+    this.selectedIds = new Set(ids.map(String).filter((id) => selectable.has(id)));
     // Selection is represented by a subtle material tint, not geometry edges.
     // EdgesGeometry with depthTest:false leaked hidden/internal dental surfaces
     // through the visible mesh, producing cyan lines across the prosthesis.
@@ -1492,7 +1493,7 @@ export class CadEngine {
         material.wireframe = this.wireframe;
       });
     }
-    const chosen = this.parts.filter((part) => this.selectedIds.has(part.id));
+    const chosen = [...this.selectedIds].map((id) => this.parts.find((part) => part.id === id)).filter(Boolean);
     chosen.forEach((part) => {
       materialsOf(part.object).forEach((material) => {
         if (!material.emissive) return;
