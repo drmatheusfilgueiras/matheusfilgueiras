@@ -142,3 +142,12 @@ A mesma página `/visualizador3d` passou a oferecer dois modos de interface no c
 - **Etapa 4 (não implementada ainda)**: corte permanente, separação de malhas, fechamento de superfícies e reparo.
 
 **Critérios de validação**: abrir dois modelos em oclusão no mesmo sistema de coordenadas; inserir um cilindro e movê-lo; testar desfazer/refazer da inserção; exportar o conjunto e a seleção em STL e PLY; reabrir cada arquivo exportado e comparar as coordenadas e orientações; verificar que peças ocultas não são exportadas. Validar também importações de PLY com cores e objetos com transformação aplicada. O recurso não é apresentado como ferramenta de metrologia ou preparação para impressão certificada até passar por esses testes reais no navegador.
+
+
+### Criação de formas diretamente no canvas (arrastar e soltar)
+
+No modo **Modelar**, abra **Criar formas**, escolha cubo, esfera, cilindro ou cone e pressione o **botão esquerdo** sobre a área 3D. Enquanto arrasta, uma prévia translúcida acompanha o ponteiro, e as medidas aparecem ao lado do cursor (largura, altura e profundidade; ou diâmetro e altura para cilindros e cones). **Shift** impõe dimensões proporcionais: cubos deixam de ser paralelepípedos, esferas deixam de ser elipsoides e altura/diâmetro das formas cilíndricas e cônicas coincidem. A prévia é confirmada ao **soltar o botão esquerdo**; clique sem arraste relevante (menos de 5 pixels), **Escape**, perda de foco, troca de ferramenta e `pointercancel` descartam a prévia sem criar objetos.
+
+A forma é criada sobre um plano de desenho orientado à câmera e que atravessa o alvo atual da órbita. Esse plano não altera a origem global nem reposiciona os escaneamentos existentes. A espessura inicial de cubos/paralelepípedos/esferas sem Shift é proporcional ao arraste no plano (60% da maior dimensão); pode ser refinada depois pela ferramenta **Escala**. Para cilindros e cones, arrastar horizontalmente define o diâmetro e verticalmente define a altura. Os valores são geométricos e só recebem o rótulo da unidade escolhida pelo usuário (STL/PLY/OBJ não especificam unidades). O gesto captura o ponteiro e suspende temporariamente os controles de órbita para evitar movimentos acidentais da câmera.
+
+A forma confirmada vira camada independente e entra no histórico de desfazer/refazer. A criação não modifica outras geometrias e preserva sua relação espacial. O modo de desenho permanece ativo até escolher outra ferramenta, permitindo repetir o gesto para criar mais objetos.
