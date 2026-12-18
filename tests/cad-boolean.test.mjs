@@ -68,10 +68,27 @@ test('UI exposes non-destructive CSG preview, confirm and restore workflow', asy
   assert.match(engine, /this.recordChange\(before\)/);
   assert.match(engine, /for \(const original of preview.originals\) original.object.visible = original.visible/);
   assert.match(page, /\['boolean', 'Booleanas', Combine/);
-  assert.match(page, /Diferença — A menos B/);
+  assert.match(page, /\['difference', 'Diferença'\]/);
   assert.match(page, /União — A \+ B/);
-  assert.match(page, /Interseção — volume comum/);
+  assert.match(page, /\['intersection', 'Interseção'\]/);
   assert.match(page, /Pré-visualizar resultado/);
   assert.match(page, /Confirmar e criar nova peça/);
   assert.match(page, /Cancelar prévia/);
+});
+
+test('canvas-first interaction shows active panels beside their tool row and hides dropdowns', async () => {
+  const page = await source('src/pages/CadViewerPage.jsx');
+  const css = await source('src/pages/CadViewerPage.css');
+  assert.match(page, /const inspectorToolRows = \[\]/);
+  assert.match(page, /inspectorToolRows\.map\(/);
+  assert.match(page, /tools\.some\(\(\[tool\]\) => tool === activeInspectorTool\) && inspectorPanel/);
+  assert.match(page, /const selectedParts = \(selected \|\| \[\]\)/);
+  assert.match(page, /Shift<\/strong> e clique na peça B/);
+  assert.match(page, /selectedParts\[0\]\?\.name/);
+  assert.match(page, /selectedParts\[1\]\?\.name/);
+  assert.doesNotMatch(page, /id="cad-boolean-part-a"/);
+  assert.doesNotMatch(page, /id="cad-boolean-part-b"/);
+  assert.doesNotMatch(page, /cad-measure-select/);
+  assert.match(css, /\.cad-inspector-tool-list/);
+  assert.match(css, /\.cad-option-grid/);
 });
