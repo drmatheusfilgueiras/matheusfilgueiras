@@ -127,7 +127,7 @@ A mesma página `/visualizador3d` passou a oferecer dois modos de interface no c
 
 ### Ferramentas disponibilizadas
 
-1. **Criar formas**: cubo, esfera, cilindro e cone, com dimensão principal configurável (valor positivo em unidades da geometria). As formas são criadas como camadas independentes na origem global e podem ser movidas/rotacionadas/redimensionadas com os manipuladores já existentes. Não há centralização automática de arquivos odontológicos importados.
+1. **Criar formas**: cubo, esfera, cilindro e cone por gesto direto no canvas (pressionar, arrastar e soltar). As dimensões aparecem em tempo real; Shift mantém proporções. Cada forma é criada como camada independente na posição desenhada e pode ser movida, rotacionada e redimensionada depois. Não há centralização automática dos arquivos odontológicos importados.
 2. **Exportar**: STL binário e PLY binário; escolha entre as peças visíveis do conjunto ou somente a seleção. As matrizes globais são consideradas para preservar a posição dos objetos em sistemas compartilhados, inclusive arcadas em oclusão. Partes e camadas ocultas ou excluídas não entram no arquivo. STL armazena somente geometria e não inclui cores ou unidades físicas; PLY preserva atributos de cores por vértice quando presentes.
 3. **Histórico de edições**: a criação de formas é registrada no mesmo Ctrl+Z / Ctrl+Y utilizado pelas transformações existentes. Ao desfazer a inserção, a camada e as peças criadas deixam de ser exibidas; refazer restaura suas posições e visibilidade. As malhas importadas não são alteradas.
 4. **Ferramentas reaproveitadas**: posição, orientação, escala e cores das peças. Os demais controles continuam disponíveis em Visualizar.
