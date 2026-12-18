@@ -580,3 +580,12 @@
   color: #c8dbea; font-size: 11px; font-weight: 650; backdrop-filter: blur(8px);
 }
 @media (max-width: 720px) { .cad-draw-empty-hint { white-space: normal; max-width: 80%; text-align: center; } }
+
+/* Non-destructive Boolean modeling in the contextual inspector. */
+.cad-boolean-panel .cad-modeling-action { width: 100%; }
+.cad-boolean-panel select { overflow: hidden; text-overflow: ellipsis; }
+.cad-boolean-confirm { display: grid; gap: 8px; }
+.cad-boolean-summary { padding: 11px; border: 1px solid #b8d8eb; border-radius: 8px;
+  background: #ecf7ff; color: #23577b; font-weight: 750; font-size: 11px; }
+.cad-boolean-panel .cad-analysis-clear { background: #f7fafc; min-height: 38px; }
+.cad-boolean-panel .cad-analysis-error { margin: 0; }
