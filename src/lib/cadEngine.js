@@ -138,12 +138,25 @@ export class CadEngine {
     this.transformControls.setSize(0.85);
     this.snapActive = false;
     this.onModifierDown = (event) => {
-      if (event.key === 'Shift') this.setPrecisionSnap(true);
+      if (event.key === 'Shift') {
+        this.setPrecisionSnap(true);
+        if (this.primitiveDrag?.lastPointer) this.updatePrimitiveDrag({ ...this.primitiveDrag.lastPointer, shiftKey: true });
+      }
+      if (event.key === 'Escape' && this.primitiveDrag) {
+        event.preventDefault();
+        this.finishPrimitiveDrag(false);
+      }
     };
     this.onModifierUp = (event) => {
-      if (event.key === 'Shift') this.setPrecisionSnap(false);
+      if (event.key === 'Shift') {
+        this.setPrecisionSnap(false);
+        if (this.primitiveDrag?.lastPointer) this.updatePrimitiveDrag({ ...this.primitiveDrag.lastPointer, shiftKey: false });
+      }
     };
-    this.onWindowBlur = () => this.setPrecisionSnap(false);
+    this.onWindowBlur = () => {
+      this.setPrecisionSnap(false);
+      this.finishPrimitiveDrag(false);
+    };
     window.addEventListener('keydown', this.onModifierDown);
     window.addEventListener('keyup', this.onModifierUp);
     window.addEventListener('blur', this.onWindowBlur);
@@ -368,6 +381,7 @@ export class CadEngine {
     if (!drag) return;
     const point = this.primitivePointerPoint(event, drag.plane);
     if (!point) return;
+    drag.lastPointer = { clientX: event.clientX, clientY: event.clientY, shiftKey: !!event.shiftKey };
     drag.pixelDistance = Math.hypot(event.clientX - drag.screenX, event.clientY - drag.screenY);
     const difference = point.clone().sub(drag.start);
     let width = Math.max(Math.abs(difference.dot(drag.right)), 0.001);
