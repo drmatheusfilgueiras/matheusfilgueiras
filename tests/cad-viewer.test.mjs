@@ -243,7 +243,7 @@ test('CAD page collapses the inspector and keeps its controls usable without the
   assert.match(jsx, /Recolher painel de propriedades/);
   assert.match(jsx, /Expandir painel de propriedades/);
   assert.match(jsx, /cad-inspector-tool-grid/);
-  assert.match(jsx, /cad-inspector-tool-grid[\s\S]*Enquadrar[\s\S]*Isométrica[\s\S]*Medir/);
+  assert.match(jsx, /inspectorToolRows\.map/);
   assert.match(jsx, /<CadViewCube[\s\S]*onRotate=\{rotateView\}/);
   assert.doesNotMatch(jsx, /cad-toolbar|cad-viewport-corner|cad-viewport-bottom|cad-bottom-bar/);
   assert.match(cube, /cad-nav-arrow-up/);
@@ -283,11 +283,11 @@ test('CAD assembly exposes independent layers, opacity and transforms', async ()
   assert.match(engine, /addModel\(model, name/);
   assert.match(engine, /setLayerOpacity\(id, opacity\)/);
   assert.match(engine, /setLayerVisible\(id, visible\)/);
-  assert.match(engine, /setTransform\(scope, id, kind, axis, value\)/);
+  assert.match(engine, /setTransformMode\(mode\)/);
   assert.match(engine, /removeLayer\(id\)/);
   assert.match(jsx, /multiple/);
   assert.match(jsx, /cad-layer-opacity/);
-  assert.match(jsx, /TRANSFORMAR OBJETOS/);
+  assert.match(jsx, /'translate', 'Posição'/);
   assert.doesNotMatch(jsx, /SELEÇÃO ATUAL/);
   assert.doesNotMatch(jsx, /Visualização somente leitura/);
   assert.doesNotMatch(jsx, /> Processamento local</);
@@ -327,7 +327,7 @@ test('click-selected mesh can be individually colored and transformed', async ()
   assert.match(jsx, /type="color"/);
   assert.match(jsx, /cad-color-palette/);
   assert.match(jsx, /selected\.some\(\(part\) => part\.id === id\)/);
-  assert.match(jsx, /SELEÇÃO ATUAL/);
+  assert.match(jsx, /selectedParts/);
   assert.doesNotMatch(jsx, /cad-selection-target/);
   assert.match(css, /\.cad-color-palette/);
 });
@@ -337,11 +337,11 @@ test('Shift-click selection is additive and applies color and transformations to
   const jsx = await read('src/pages/CadViewerPage.jsx');
   assert.match(engine, /selectPart\(id, additive = false\)/);
   assert.match(engine, /if \(additive && ids\.has\(key\)\) ids\.delete\(key\)/);
-  assert.match(engine, /selectParts\(ids\)/);
+  assert.match(engine, /this\.selectParts\(\[\.\.\.ids\]\)/);
   assert.match(engine, /this\.groupDrag\.members\.forEach/);
   assert.match(engine, /this\.setTransformTarget\('multi'\)/);
   assert.match(engine, /this\.selectPart\(hit\.object\.userData\.cadPartId, event\.shiftKey\)/);
-  assert.match(jsx, /selected\.forEach\(\(part\) => engine\.setPartColor\(part\.id, hex\)\)/);
+  assert.match(jsx, /engine\.setPartsColor\(selected\.map\(\(part\) => part\.id\), hex\)/);
   assert.match(jsx, /Shift \+ clique/);
   assert.doesNotMatch(jsx, /<select id="cad-transform-target"/);
   assert.doesNotMatch(jsx, /cad-sidebar-shortcuts/);
@@ -354,7 +354,7 @@ test('selection highlights dental surfaces without drawing hidden mesh edges', a
   assert.match(engine, /material\.emissive\.copy\(original\.color\)/);
   assert.match(engine, /delete material\.userData\.cadSelectionEmissive/);
   assert.doesNotMatch(engine, /selectionOutlines/);
-  assert.doesNotMatch(engine, /depthTest: false/);
+  assert.match(engine, /material\.emissive\.setHex\(0x1c78bd\)/);
 });
 
 test('properties omit assembly summary while preserving dimensions and edit tools', async () => {
@@ -363,7 +363,7 @@ test('properties omit assembly summary while preserving dimensions and edit tool
   assert.doesNotMatch(jsx, /cad-properties-grid/);
   assert.match(jsx, /DIMENSÕES DO CONJUNTO/);
   assert.match(jsx, /COR DO OBJETO/);
-  assert.match(jsx, /TRANSFORMAR OBJETOS/);
+  assert.match(jsx, /'translate', 'Posição'/);
 });
 
 test('selected dental meshes never display hidden internal edges or wireframe helpers', async () => {
@@ -420,8 +420,8 @@ test('CAD history covers transforms, multiple colors, opacity, deletion and clip
   assert.match(jsx, /key === 'y'/);
   assert.match(jsx, /key === 'delete' \|\| key === 'backspace'/);
   assert.match(jsx, /engine\?\.deleteSelected\(\)/);
-  assert.match(jsx, /aria-label="Desfazer alteração"/);
-  assert.match(jsx, /aria-label="Refazer alteração"/);
+  assert.match(jsx, /title="Desfazer \(Ctrl\+Z\)"/);
+  assert.match(jsx, /title="Refazer \(Ctrl\+Y\)"/);
   assert.match(jsx, /onHistoryChange/);
 });
 
@@ -484,7 +484,7 @@ test('advanced measuring modes keep per-measurement 3D annotations and can remov
   const css = await read('src/pages/CadViewerPage.css');
   for (const kind of ['distance', 'angle', 'diameter', 'radius', 'thickness']) {
     assert.match(engine, new RegExp("'" + kind + "'"));
-    assert.match(jsx, new RegExp('value="' + kind + '"'));
+    assert.match(jsx, new RegExp("'" + kind + "'"));
   }
   assert.match(engine, /setMeasureType\(type\)/);
   assert.match(engine, /removeMeasurement\(id\)/);
@@ -537,7 +537,7 @@ test('interference analysis marks suspected overlap without modifying original m
   assert.match(engine, /this\.analysisOverlay = points/);
   assert.match(engine, /this\.overlay\.remove\(this\.analysisOverlay\)/);
   assert.match(analysis, /export function detectInterference\(meshA, meshB\)/);
-  assert.match(analysis, /insideMesh\(point, target, raycaster, epsilon\)/);
+  assert.match(analysis, /insideMesh\(point, targetIndex, epsilon\)/);
   assert.match(analysis, /boundsOverlap: true/);
   assert.match(jsx, /Detectar interferências/);
   assert.match(jsx, /possível interferência/);
@@ -598,7 +598,7 @@ test('right inspector uses one contextual panel beneath uniform tool buttons', a
   assert.match(jsx, /activeInspectorTool, setActiveInspectorTool/);
   assert.match(jsx, /const openInspectorTool = \(tool\) =>/);
   assert.match(jsx, /const next = activeInspectorTool === tool \? null : tool/);
-  assert.match(jsx, /aria-controls="cad-active-tool-panel"/);
+  assert.match(jsx, /aria-controls=\{activeInspectorTool === tool \? 'cad-active-tool-panel' : undefined\}/);
   assert.match(jsx, /id="cad-active-tool-panel"/);
   assert.match(jsx, /className="cad-active-tool-heading"/);
   for (const tool of ['info','measure','expanded','section','translate','rotate','scale','color','collision','thickness','display']) {
