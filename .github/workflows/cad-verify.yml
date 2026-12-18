@@ -1,0 +1,26 @@
+name: CAD integrity checks
+
+on:
+  push:
+    paths:
+      - 'src/lib/cad*.js'
+      - 'src/pages/CadViewerPage.*'
+      - 'tests/cad-*.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/cad-verify.yml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run test:cad
+      - run: npm run build
