@@ -572,3 +572,11 @@
 }
 .cad-primitive-readout[hidden] { display: none !important; }
 .cad-modeling-panel p strong { color: #245e98; font-weight: 800; }
+
+.cad-draw-empty-hint {
+  position: absolute; z-index: 3; left: 50%; top: 20px; transform: translateX(-50%);
+  padding: 9px 13px; border-radius: 9px; white-space: nowrap; pointer-events: none;
+  background: rgba(12,30,49,.75); border: 1px solid rgba(170,198,225,.24);
+  color: #c8dbea; font-size: 11px; font-weight: 650; backdrop-filter: blur(8px);
+}
+@media (max-width: 720px) { .cad-draw-empty-hint { white-space: normal; max-width: 80%; text-align: center; } }
