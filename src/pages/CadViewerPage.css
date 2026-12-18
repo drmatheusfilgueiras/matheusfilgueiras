@@ -558,3 +558,17 @@
 @media (max-width: 720px) {
   .cad-workspace-switch button { padding: 7px 10px; font-size: 11px; }
 }
+
+/* Real-time primitive drawing: temporary dimensional feedback beside cursor. */
+.cad-canvas.cad-primitive-drawing { cursor: crosshair !important; touch-action: none; }
+.cad-primitive-readout {
+  position: absolute; z-index: 12; pointer-events: none;
+  padding: 8px 11px; border-radius: 9px;
+  background: rgba(10, 28, 47, .95); color: #f0f8ff;
+  border: 1px solid rgba(144, 196, 250, .65);
+  box-shadow: 0 7px 25px rgba(8, 20, 35, .3);
+  font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums;
+  line-height: 1.4; max-width: 230px; white-space: normal;
+}
+.cad-primitive-readout[hidden] { display: none !important; }
+.cad-modeling-panel p strong { color: #245e98; font-weight: 800; }
