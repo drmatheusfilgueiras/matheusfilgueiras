@@ -51,8 +51,6 @@ export default function CadViewerPage() {
   const [modelingBusy, setModelingBusy] = useState(false);
   const [modelingMessage, setModelingMessage] = useState('');
   const [booleanOperation, setBooleanOperation] = useState('difference');
-  const [booleanPartA, setBooleanPartA] = useState('');
-  const [booleanPartB, setBooleanPartB] = useState('');
   const [booleanBusy, setBooleanBusy] = useState(false);
   const [booleanPreview, setBooleanPreview] = useState(null);
   const [booleanError, setBooleanError] = useState('');
@@ -71,9 +69,6 @@ export default function CadViewerPage() {
   const [sectionMode, setSectionMode] = useState(false);
   const [sectionCuts, setSectionCuts] = useState({ left: 0, bottom: 0 });
   const [analysisMode, setAnalysisMode] = useState('collision');
-  const [analysisPartA, setAnalysisPartA] = useState('');
-  const [analysisPartB, setAnalysisPartB] = useState('');
-  const [analysisThicknessPart, setAnalysisThicknessPart] = useState('');
   const [analysisBusy, setAnalysisBusy] = useState(false);
   const [analysisResult, setAnalysisResult] = useState(null);
   const [analysisError, setAnalysisError] = useState('');
@@ -409,7 +404,6 @@ export default function CadViewerPage() {
     const engine = viewerRef.current;
     if (!engine || analysisBusy) return;
     if (measureMode) changeMeasure(false);
-    if (kind === 'thickness') setAnalysisThicknessPart(partA);
     setAnalysisError('');
     setAnalysisBusy(true);
     try {
@@ -470,15 +464,12 @@ export default function CadViewerPage() {
   const analysisParts = (model?.parts || []).filter((part) => part.visible &&
     model.layers.some((layer) => layer.id === part.layerId && layer.visible));
   const booleanParts = analysisParts;
-  const currentBooleanA = booleanParts.some((part) => part.id === booleanPartA)
-    ? booleanPartA : booleanParts[0]?.id || '';
-  const currentBooleanB = booleanParts.some((part) => part.id === booleanPartB && part.id !== currentBooleanA)
-    ? booleanPartB : booleanParts.find((part) => part.id !== currentBooleanA)?.id || '';
-  const currentPartA = analysisParts.some((part) => part.id === analysisPartA) ? analysisPartA : analysisParts[0]?.id || '';
-  const currentPartB = analysisParts.some((part) => part.id === analysisPartB && part.id !== currentPartA)
-    ? analysisPartB : analysisParts.find((part) => part.id !== currentPartA)?.id || '';
-  const currentThicknessPart = analysisParts.some((part) => part.id === analysisThicknessPart)
-    ? analysisThicknessPart : analysisParts.find((part) => part.id === selected?.[0]?.id)?.id || analysisParts[0]?.id || '';
+  const selectedParts = (selected || []).map((item) => analysisParts.find((part) => part.id === item.id)).filter(Boolean);
+  const currentBooleanA = selectedParts[0]?.id || '';
+  const currentBooleanB = selectedParts[1]?.id || '';
+  const currentPartA = selectedParts[0]?.id || '';
+  const currentPartB = selectedParts[1]?.id || '';
+  const currentThicknessPart = selectedParts[0]?.id || '';
   const busyOrNotReady = !ready || busy;
 
   return (
@@ -712,7 +703,7 @@ export default function CadViewerPage() {
                   <button type="button" onClick={() => changeView('iso')} disabled={!ready} title="Isométrica (1)"><Scan size={17}/><span>Isométrica</span></button>
                   {(workspaceMode === 'model' ? [
                     ['primitive', 'Criar formas', Shapes, ready],
-                    ['boolean', 'Booleanas', Combine, booleanParts.length > 1],
+                    ['boolean', 'Booleanas', Combine, hasModel],
                     ['export', 'Exportar', Save, hasModel],
                     ['info', 'Informações', FileBox, true],
                     ['translate', 'Posição', Move3D, !!selected?.length],
@@ -728,7 +719,7 @@ export default function CadViewerPage() {
                     ['rotate', 'Orientação', Rotate3D, !!selected?.length],
                     ['scale', 'Escala', Maximize2, !!selected?.length],
                     ['color', 'Cores', Palette, !!selected?.length],
-                    ['collision', 'Interferências', ScanSearch, analysisParts.length > 1],
+                    ['collision', 'Interferências', ScanSearch, hasModel],
                     ['thickness', 'Espessura', Layers3, hasModel],
                     ['display', 'Exibição', Monitor, true],
                   ]).map(([tool, name, Icon, enabled]) => (
@@ -774,28 +765,29 @@ export default function CadViewerPage() {
               )}
               {workspaceMode === 'model' && activeInspectorTool === 'boolean' && (
                 <div className="cad-modeling-panel cad-boolean-panel">
-                  <label className="cad-property-label" htmlFor="cad-boolean-operation">OPERAÇÃO</label>
-                  <select id="cad-boolean-operation" value={booleanOperation} disabled={booleanBusy || !!booleanPreview}
-                    onChange={(event) => { cancelBoolean(); setBooleanOperation(event.target.value); }}>
-                    <option value="difference">Diferença — A menos B</option>
-                    <option value="union">União — A + B</option>
-                    <option value="intersection">Interseção — volume comum</option>
-                  </select>
-                  <label className="cad-property-label" htmlFor="cad-boolean-part-a">PEÇA A — PRINCIPAL</label>
-                  <select id="cad-boolean-part-a" value={currentBooleanA} disabled={booleanBusy || !!booleanPreview}
-                    onChange={(event) => { cancelBoolean(); setBooleanPartA(event.target.value); setBooleanPartB(''); }}>
-                    {booleanParts.map((part) => <option key={part.id} value={part.id}>{part.name} · {part.id}</option>)}
-                  </select>
-                  <label className="cad-property-label" htmlFor="cad-boolean-part-b">PEÇA B — FERRAMENTA</label>
-                  <select id="cad-boolean-part-b" value={currentBooleanB} disabled={booleanBusy || !!booleanPreview}
-                    onChange={(event) => { cancelBoolean(); setBooleanPartB(event.target.value); }}>
-                    {booleanParts.filter((part) => part.id !== currentBooleanA)
-                      .map((part) => <option key={part.id} value={part.id}>{part.name} · {part.id}</option>)}
-                  </select>
-                  <p>As duas peças precisam ser malhas fechadas. Em Diferença, B remove o volume de A. Os originais nunca são apagados.</p>
+                  <div className="cad-boolean-operations" role="group" aria-label="Operação booleana">
+                    {[
+                      ['difference', 'Diferença'],
+                      ['union', 'União'],
+                      ['intersection', 'Interseção'],
+                    ].map(([id, label]) => (
+                      <button key={id} type="button" aria-pressed={booleanOperation === id}
+                        className={booleanOperation === id ? 'cad-choice-active' : ''}
+                        disabled={booleanBusy || !!booleanPreview}
+                        onClick={() => { cancelBoolean(); setBooleanOperation(id); }}>{label}</button>
+                    ))}
+                  </div>
+                  <p>Clique na peça principal A no modelo 3D. Segure <strong>Shift</strong> e clique na peça B.</p>
+                  <div className="cad-selection-summary">
+                    <div><span>A · Peça principal</span><strong>{booleanPreview ? model?.parts.find((p) => p.id === booleanPreview.idA)?.name : selectedParts[0]?.name || 'Clique em uma malha'}</strong></div>
+                    <div><span>B · Peça-ferramenta</span><strong>{booleanPreview ? model?.parts.find((p) => p.id === booleanPreview.idB)?.name : selectedParts[1]?.name || 'Shift + clique na segunda'}</strong></div>
+                  </div>
+                  {!booleanPreview && <button type="button" className="cad-analysis-clear"
+                    onClick={() => viewerRef.current?.selectParts([])} disabled={!selectedParts.length}>Limpar seleção</button>}
+                  <p>Para Diferença, B remove material de A. Os originais são preservados.</p>
                   {!booleanPreview ? (
                     <button type="button" className="cad-modeling-action"
-                      disabled={booleanBusy || booleanParts.length < 2}
+                      disabled={booleanBusy || selectedParts.length !== 2}
                       onClick={runBooleanPreview}>{booleanBusy ? 'Calculando…' : 'Pré-visualizar resultado'}</button>
                   ) : (
                     <div className="cad-boolean-confirm">
@@ -965,19 +957,12 @@ export default function CadViewerPage() {
                 <div className="cad-tool-details">          <div className="cad-analysis-panel">
             {analysisMode === 'collision' ? (
               <>
-                <label className="cad-analysis-field">
-                  <span>PEÇA A</span>
-                  <select value={currentPartA} disabled={!hasModel || analysisBusy} onChange={(event) => { setAnalysisPartA(event.target.value); clearAnalysis(); }}>
-                    {analysisParts.map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}
-                  </select>
-                </label>
-                <label className="cad-analysis-field">
-                  <span>PEÇA B</span>
-                  <select value={currentPartB} disabled={!hasModel || analysisBusy} onChange={(event) => { setAnalysisPartB(event.target.value); clearAnalysis(); }}>
-                    {analysisParts.filter((part) => part.id !== currentPartA).map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}
-                  </select>
-                </label>
-                <button type="button" className="cad-analysis-run" disabled={analysisParts.length < 2 || analysisBusy}
+                <p className="cad-tool-help">Clique nas duas peças diretamente no canvas (Shift + clique na segunda).</p>
+                <div className="cad-selection-summary">
+                  <div><span>Peça A</span><strong>{selectedParts[0]?.name || 'Selecione uma malha'}</strong></div>
+                  <div><span>Peça B</span><strong>{selectedParts[1]?.name || 'Shift + clique'}</strong></div>
+                </div>
+                <button type="button" className="cad-analysis-run" disabled={selectedParts.length !== 2 || analysisBusy}
                   onClick={() => runAnalysis('collision', currentPartA, currentPartB)}>
                   {analysisBusy ? 'Analisando…' : 'Detectar interferências'}
                 </button>
@@ -996,14 +981,11 @@ export default function CadViewerPage() {
               </>
             ) : (
               <>
-                <label className="cad-analysis-field">
-                  <span>PEÇA PARA O MAPA</span>
-                  <select value={currentThicknessPart} disabled={!hasModel || analysisBusy}
-                    onChange={(event) => { setAnalysisThicknessPart(event.target.value); clearAnalysis(); }}>
-                    {analysisParts.map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}
-                  </select>
-                </label>
-                <button type="button" className="cad-analysis-run" disabled={!currentThicknessPart || analysisBusy}
+                <p className="cad-tool-help">Clique na peça que deseja analisar.</p>
+                <div className="cad-selection-summary">
+                  <div><span>Malha selecionada</span><strong>{selectedParts[0]?.name || 'Clique em uma malha'}</strong></div>
+                </div>
+                <button type="button" className="cad-analysis-run" disabled={selectedParts.length !== 1 || analysisBusy}
                   onClick={() => runAnalysis('thickness', currentThicknessPart)}>
                   {analysisBusy ? 'Calculando espessuras…' : 'Gerar mapa de espessura'}
                 </button>
