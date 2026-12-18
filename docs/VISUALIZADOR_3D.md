@@ -119,3 +119,26 @@ Cada camada importada preserva as posições e transformações de seu arquivo, 
 As ferramentas agora utilizam um único padrão visual: ícones/botões organizados em uma grade compacta no início da barra de Propriedades. **Informações, Medir, Vista expandida, Recorte, Posição, Orientação, Escala, Cores, Interferências, Espessura e Exibição** abrem seus controles em **uma área contextual única logo abaixo da grade**. Selecionar outra ferramenta substitui os detalhes anteriores; clicar no botão ativo ou no X recolhe o painel. Desfazer, Refazer, Enquadrar, Isométrica e Capturar continuam sendo ações instantâneas. O painel recolhido à direita preserva atalhos compactos para abrir Informações, Medir e Exibição.
 
 A troca de ferramenta desativa os manipuladores de transformação e o modo de clique para medições quando não são mais necessários. As operações não destrutivas já realizadas — como recortes, separação de peças e mapas de análise — mantêm seus estados próprios, independentemente de qual painel está aberto. Todas as opções passam a compartilhar margens, tipografia, cores e botões de ação, evitando controles abertos simultaneamente em seções desconexas.
+
+
+## Modelador 3D — Etapa 1 (fundação)
+
+A mesma página `/visualizador3d` passou a oferecer dois modos de interface no cabeçalho: **Visualizar** (inspeção já existente) e **Modelar** (ferramentas básicas de edição). Ambos usam o mesmo motor de cena, as mesmas camadas e o mesmo histórico. O modo Modelar mantém a grade de **dois botões por linha** no painel direito e apenas um painel contextual expandido de cada vez.
+
+### Ferramentas disponibilizadas
+
+1. **Criar formas**: cubo, esfera, cilindro e cone, com dimensão principal configurável (valor positivo em unidades da geometria). As formas são criadas como camadas independentes na origem global e podem ser movidas/rotacionadas/redimensionadas com os manipuladores já existentes. Não há centralização automática de arquivos odontológicos importados.
+2. **Exportar**: STL binário e PLY binário; escolha entre as peças visíveis do conjunto ou somente a seleção. As matrizes globais são consideradas para preservar a posição dos objetos em sistemas compartilhados, inclusive arcadas em oclusão. Partes e camadas ocultas ou excluídas não entram no arquivo. STL armazena somente geometria e não inclui cores ou unidades físicas; PLY preserva atributos de cores por vértice quando presentes.
+3. **Histórico de edições**: a criação de formas é registrada no mesmo Ctrl+Z / Ctrl+Y utilizado pelas transformações existentes. Ao desfazer a inserção, a camada e as peças criadas deixam de ser exibidas; refazer restaura suas posições e visibilidade. As malhas importadas não são alteradas.
+4. **Ferramentas reaproveitadas**: posição, orientação, escala e cores das peças. Os demais controles continuam disponíveis em Visualizar.
+
+### Arquitetura e preparação das próximas etapas
+
+- `src/lib/cadModeling.js`: núcleo de criação de geometrias simples, seleção dos objetos para exportação e serialização. Não altera o material ou a malha de origem; utiliza matrizes de mundo.
+- `src/lib/cadEngine.js`: integra o núcleo ao motor, utiliza camadas e seleção já existentes e registra inserções no histórico. O registro de histórico foi expandido para tratar camadas adicionadas depois de uma captura anterior.
+- `src/pages/CadViewerPage.jsx`: alternância de modos e painéis contextuais de criação e exportação; `CadViewerPage.css`: aparência correspondente.
+- **Etapa 2 (não implementada ainda)**: união, diferença e interseção entre malhas, com pré-visualização e validação de superfícies.
+- **Etapa 3 (não implementada ainda)**: pincéis de escultura (suavizar, inflar, desinflar, puxar, empurrar, achatar), com edição de geometria em cópia, armazenamento de estados e limites de desempenho.
+- **Etapa 4 (não implementada ainda)**: corte permanente, separação de malhas, fechamento de superfícies e reparo.
+
+**Critérios de validação**: abrir dois modelos em oclusão no mesmo sistema de coordenadas; inserir um cilindro e movê-lo; testar desfazer/refazer da inserção; exportar o conjunto e a seleção em STL e PLY; reabrir cada arquivo exportado e comparar as coordenadas e orientações; verificar que peças ocultas não são exportadas. Validar também importações de PLY com cores e objetos com transformação aplicada. O recurso não é apresentado como ferramenta de metrologia ou preparação para impressão certificada até passar por esses testes reais no navegador.
