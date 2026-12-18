@@ -60,3 +60,45 @@ test('modeling operations use same geometry history as transforms and preserve i
   assert.match(ui, /Exportar arquivo/);
   assert.match(ui, /cad-inspector-tool-grid/);
 });
+
+test('primitive drawing is committed on pointer release and remains undoable', async () => {
+  const engine = await source('src/lib/cadEngine.js');
+  const page = await source('src/pages/CadViewerPage.jsx');
+  const css = await source('src/pages/CadViewerPage.css');
+
+  assert.match(engine, /setPrimitiveDrawType\(type\)/);
+  assert.match(engine, /onPrimitiveDown = \(event\) =>/);
+  assert.match(engine, /onPrimitiveMove = \(event\) =>/);
+  assert.match(engine, /onPrimitiveUp = \(event\) =>/);
+  assert.match(engine, /onPrimitiveCancel = \(event\) =>/);
+  assert.match(engine, /this\.renderer\.domElement\.addEventListener\('pointerdown', this\.onPrimitiveDown, true\)/);
+  assert.match(engine, /this\.renderer\.domElement\.setPointerCapture\(event\.pointerId\)/);
+  assert.match(engine, /this\.updatePrimitiveDrag\(event\)/);
+  assert.match(engine, /this\.finishPrimitiveDrag\(true\)/);
+  assert.match(engine, /drag\.pixelDistance >= 5/);
+  assert.match(engine, /this\.addModel\(drag\.preview, name, \{ recordHistory: true, skipFit: true \}\)/);
+  assert.match(engine, /this\.finishPrimitiveDrag\(false\)/);
+  assert.match(engine, /event\.key === 'Escape' && this\.primitiveDrag/);
+
+  assert.match(page, /setPrimitiveDrawType\(/);
+  assert.match(page, /primitiveType : null/);
+  assert.match(page, /Clique e arraste sobre o canvas 3D/);
+  assert.match(page, /Segure <strong>Shift<\/strong>/);
+  assert.doesNotMatch(page, /id="cad-primitive-size"/);
+  assert.doesNotMatch(page, /onClick=\{insertPrimitive\}/);
+  assert.match(css, /\.cad-primitive-readout/);
+  assert.match(css, /\.cad-canvas\.cad-primitive-drawing/);
+});
+
+test('proportional Shift constrains dimensions without editing other models', async () => {
+  const engine = await source('src/lib/cadEngine.js');
+  assert.match(engine, /if \(event\.shiftKey\) \{/);
+  assert.match(engine, /width = uniform; height = uniform; depth = uniform/);
+  assert.match(engine, /drag\.preview\.scale\.set\(diameter, diameter, height\)/);
+  assert.match(engine, /drag\.preview\.scale\.set\(width, height, depth\)/);
+  assert.match(engine, /this\.controls\.enabled = false/);
+  assert.match(engine, /this\.controls\.enabled = true/);
+  assert.match(engine, /this\.primitiveReadout\.textContent = cylindrical/);
+  assert.match(engine, /this\.scene\.remove\(drag\.preview\)/);
+  assert.match(engine, /this\.controls\.target\)/);
+});
