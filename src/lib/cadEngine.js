@@ -234,6 +234,73 @@ export class CadEngine {
     this.scene.add(this.overlay);
 
     this.startPointer = null;
+    this.primitiveDrawType = null;
+    this.primitiveDrag = null;
+    this.primitiveReadout = document.createElement('div');
+    this.primitiveReadout.className = 'cad-primitive-readout';
+    this.primitiveReadout.hidden = true;
+    this.primitiveReadout.setAttribute('aria-live', 'off');
+    container.appendChild(this.primitiveReadout);
+    // Capturing before OrbitControls prevents drawing from orbiting the camera.
+    this.onPrimitiveDown = (event) => {
+      if (!this.primitiveDrawType || event.button !== 0 || this.primitiveDrag) return;
+      const type = this.primitiveDrawType;
+      const point = this.primitivePointerPoint(event);
+      if (!point) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.cameraMotion = null;
+      this.controls.enabled = false;
+      this.setTransformMode(null);
+      const preview = new THREE.Group();
+      preview.name = 'Prévia de ' + type;
+      const geometry = this.primitiveGeometry(type);
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x71b5f2, roughness: 0.64, transparent: true,
+        opacity: 0.58, depthWrite: false, side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = ({ box: 'Cubo', sphere: 'Esfera', cylinder: 'Cilindro', cone: 'Cone' })[type];
+      if (type === 'cylinder' || type === 'cone') mesh.rotation.x = Math.PI / 2;
+      preview.add(mesh);
+      preview.position.copy(point);
+      preview.quaternion.copy(this.camera.quaternion);
+      if (type === 'cylinder' || type === 'cone') {
+        preview.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+      }
+      preview.scale.setScalar(0.0001);
+      this.scene.add(preview);
+      this.primitiveDrag = {
+        type, pointerId: event.pointerId, start: point, preview,
+        screenX: event.clientX, screenY: event.clientY,
+        plane: this.primitivePlane.clone(),
+        right: new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion),
+        up: new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion),
+        pixelDistance: 0,
+      };
+      this.renderer.domElement.setPointerCapture(event.pointerId);
+      this.callbacks.onPrimitiveDrawing?.(true);
+    };
+    this.onPrimitiveMove = (event) => {
+      if (!this.primitiveDrag || event.pointerId !== this.primitiveDrag.pointerId) return;
+      event.preventDefault();
+      this.updatePrimitiveDrag(event);
+    };
+    this.onPrimitiveUp = (event) => {
+      if (!this.primitiveDrag || event.pointerId !== this.primitiveDrag.pointerId) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.updatePrimitiveDrag(event);
+      this.finishPrimitiveDrag(true);
+    };
+    this.onPrimitiveCancel = (event) => {
+      if (this.primitiveDrag && event.pointerId === this.primitiveDrag.pointerId) this.finishPrimitiveDrag(false);
+    };
+    this.renderer.domElement.addEventListener('pointerdown', this.onPrimitiveDown, true);
+    this.renderer.domElement.addEventListener('pointermove', this.onPrimitiveMove, true);
+    this.renderer.domElement.addEventListener('pointerup', this.onPrimitiveUp, true);
+    this.renderer.domElement.addEventListener('pointercancel', this.onPrimitiveCancel, true);
+    this.startPointer = null;
     this.pointerDown = (event) => {
       this.startPointer = { x: event.clientX, y: event.clientY, onGizmo: !!this.transformControls.axis };
     };
@@ -261,6 +328,106 @@ export class CadEngine {
       this.renderer.render(this.scene, this.camera);
     });
     this.notifyOrientation();
+  }
+
+  primitiveGeometry(type) {
+    switch (type) {
+      case 'box': return new THREE.BoxGeometry(1, 1, 1);
+      case 'sphere': return new THREE.SphereGeometry(0.5, 48, 32);
+      case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, 48);
+      case 'cone': return new THREE.ConeGeometry(0.5, 1, 48);
+      default: throw new Error('Forma desconhecida.');
+    }
+  }
+
+  setPrimitiveDrawType(type) {
+    if (this.primitiveDrag) this.finishPrimitiveDrag(false);
+    this.primitiveDrawType = ['box', 'sphere', 'cylinder', 'cone'].includes(type) ? type : null;
+    this.renderer.domElement.classList.toggle('cad-primitive-drawing', !!this.primitiveDrawType);
+    this.renderer.domElement.style.cursor = this.primitiveDrawType ? 'crosshair' : (this.measureMode ? 'crosshair' : 'grab');
+  }
+
+  primitivePointerPoint(event, plane = null) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const x = (event.clientX - rect.left) / rect.width * 2 - 1;
+    const y = -(event.clientY - rect.top) / rect.height * 2 + 1;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
+    if (!plane) {
+      // Camera-facing plane through the orbit target: existing patient scans
+      // and their original coordinates are never moved to draw a new piece.
+      const normal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      this.primitivePlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, this.controls.target);
+    }
+    return ray.ray.intersectPlane(plane || this.primitivePlane, new THREE.Vector3());
+  }
+
+  updatePrimitiveDrag(event) {
+    const drag = this.primitiveDrag;
+    if (!drag) return;
+    const point = this.primitivePointerPoint(event, drag.plane);
+    if (!point) return;
+    drag.pixelDistance = Math.hypot(event.clientX - drag.screenX, event.clientY - drag.screenY);
+    const difference = point.clone().sub(drag.start);
+    let width = Math.max(Math.abs(difference.dot(drag.right)), 0.001);
+    let height = Math.max(Math.abs(difference.dot(drag.up)), 0.001);
+    let depth;
+    if (event.shiftKey) {
+      const uniform = Math.max(width, height);
+      width = uniform; height = uniform; depth = uniform;
+    } else {
+      depth = Math.max(width, height) * 0.6;
+    }
+    const cylindrical = drag.type === 'cylinder' || drag.type === 'cone';
+    if (cylindrical) {
+      const diameter = width;
+      drag.preview.scale.set(diameter, diameter, height);
+    } else {
+      drag.preview.scale.set(width, height, depth);
+    }
+    drag.preview.position.copy(drag.start).add(difference.multiplyScalar(0.5));
+    const fmt = (value) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    const units = this.callbacks.getMeasurementUnit?.() || 'un.';
+    this.primitiveReadout.textContent = cylindrical
+      ? 'Ø ' + fmt(width) + ' × altura ' + fmt(height) + ' ' + units
+      : (drag.type === 'sphere' ? 'L ' : 'Largura ') + fmt(width) +
+        ' × altura ' + fmt(height) + ' × profundidade ' + fmt(depth) + ' ' + units;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.primitiveReadout.style.left = THREE.MathUtils.clamp(event.clientX - rect.left + 14, 10, Math.max(10, rect.width - 240)) + 'px';
+    this.primitiveReadout.style.top = THREE.MathUtils.clamp(event.clientY - rect.top + 16, 8, Math.max(8, rect.height - 65)) + 'px';
+    this.primitiveReadout.hidden = false;
+  }
+
+  finishPrimitiveDrag(confirm) {
+    const drag = this.primitiveDrag;
+    if (!drag) return;
+    this.primitiveDrag = null;
+    this.primitiveReadout.hidden = true;
+    if (this.renderer.domElement.hasPointerCapture(drag.pointerId)) {
+      this.renderer.domElement.releasePointerCapture(drag.pointerId);
+    }
+    this.controls.enabled = true;
+    this.scene.remove(drag.preview);
+    const valid = confirm && drag.pixelDistance >= 5;
+    if (!valid) {
+      drag.preview.traverse((object) => {
+        if (object.isMesh) { object.geometry.dispose(); object.material.dispose(); }
+      });
+      this.callbacks.onPrimitiveDrawing?.(false);
+      return;
+    }
+    const mesh = drag.preview.children[0];
+    mesh.material.opacity = 1;
+    mesh.material.transparent = false;
+    mesh.material.depthWrite = true;
+    mesh.material.color.setHex(0x9dbfdd);
+    const name = mesh.name;
+    this.addModel(drag.preview, name, { recordHistory: true, skipFit: true });
+    const layer = this.layers[this.layers.length - 1];
+    this.selectParts(layer.parts.map((part) => part.id));
+    this.callbacks.onPrimitiveDrawing?.(false);
+    this.callbacks.onPrimitiveCreated?.(this.modelInfo());
   }
 
   notifyOrientation() {
@@ -324,6 +491,8 @@ export class CadEngine {
   }
 
   clearModel() {
+    this.finishPrimitiveDrag(false);
+    this.setPrimitiveDrawType(null);
     this.clearAnalysis();
     this.lightDirection = null;
     this.restoreSectionMaterials();
@@ -436,7 +605,7 @@ export class CadEngine {
     this.refreshBounds();
     if (this.sectionEnabled) this.applySectionMaterials();
     this.setTransformTarget('layer', layerId);
-    this.fit();
+    if (!options.skipFit) this.fit();
     if (options.recordHistory) {
       this.recordChange(before);
       this.callbacks.onTransformChange?.(this.modelInfo());
@@ -1553,6 +1722,11 @@ export class CadEngine {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPrimitiveDown, true);
+    this.renderer.domElement.removeEventListener('pointermove', this.onPrimitiveMove, true);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPrimitiveUp, true);
+    this.renderer.domElement.removeEventListener('pointercancel', this.onPrimitiveCancel, true);
+    this.primitiveReadout.remove();
     this.renderer.domElement.removeEventListener('pointerdown', this.pointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.pointerUp);
     this.controls.removeEventListener('change', this.onControlsChange);
