@@ -255,8 +255,7 @@ export default function CadViewerPage() {
       if (!aliveRef.current) return;
       setModel(info);
       setFilename('Modelagem');
-      setSelected(engine.parts.filter((part) => engine.selectedIds.has(part.id))
-        .map((part) => ({ id: part.id, name: part.name })));
+      // Selection state is already published by the engine's onSelect callback.
       setModelingMessage('Forma criada. Você pode mover, rotacionar ou desfazer.');
     } catch (error) {
       if (aliveRef.current) setModelingMessage(error?.message || 'Não foi possível criar a forma.');
