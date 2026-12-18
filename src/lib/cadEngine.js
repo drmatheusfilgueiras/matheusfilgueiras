@@ -363,7 +363,7 @@ export class CadEngine {
     return this.addModel(model, 'Modelo');
   }
 
-  addModel(model, name = 'Modelo') {
+  addModel(model, name = 'Modelo', options = {}) {
     this.clearAnalysis();
     const meshes = [];
     model.traverse((object) => {
@@ -379,6 +379,13 @@ export class CadEngine {
       disposeMesh(model);
       throw new Error('O modelo contém coordenadas inválidas.');
     }
+    // Capture the initial empty workspace too, so adding the first primitive
+    // can be undone without ever discarding the original imported geometry.
+    if (!this.model) {
+      this.model = new THREE.Group();
+      this.scene.add(this.model);
+    }
+    const before = options.recordHistory ? this.captureState() : null;
     const layerId = String(this.nextLayerId++);
     const layerGroup = new THREE.Group();
     layerGroup.name = name;
@@ -387,10 +394,6 @@ export class CadEngine {
     // system must remain in occlusion when imported as separate files.
     // Camera fitting is responsible for framing the assembly, not re-centering it.
     layerGroup.add(model);
-    if (!this.model) {
-      this.model = new THREE.Group();
-      this.scene.add(this.model);
-    }
     const layerParts = meshes.map((object) => {
       const id = String(this.nextPartId++);
       object.userData.cadPartId = id;
@@ -434,6 +437,10 @@ export class CadEngine {
     if (this.sectionEnabled) this.applySectionMaterials();
     this.setTransformTarget('layer', layerId);
     this.fit();
+    if (options.recordHistory) {
+      this.recordChange(before);
+      this.callbacks.onTransformChange?.(this.modelInfo());
+    }
     return this.modelInfo();
   }
 
@@ -528,6 +535,12 @@ export class CadEngine {
       this.sectionBasis = snapshot.section.basis ? { ...snapshot.section.basis, right: [...snapshot.section.basis.right], up: [...snapshot.section.basis.up] } : null;
       this.setSectionEnabled(snapshot.section.enabled);
     }
+    const knownLayerIds = new Set(snapshot.layers.map((entry) => entry.id));
+    for (const layer of this.layers) {
+      if (knownLayerIds.has(layer.id)) continue;
+      layer.deleted = true;
+      layer.group.visible = false;
+    }
     for (const state of snapshot.layers) {
       const layer = this.layers.find((item) => item.id === state.id);
       if (!layer) continue;
@@ -584,6 +597,26 @@ export class CadEngine {
     this.restoreState(next);
     this.callbacks.onHistoryChange?.({ undo: this.undoStack.length, redo: this.redoStack.length });
     return true;
+  }
+
+  async insertPrimitive(type, size = 20) {
+    const { createPrimitive } = await import('./cadModeling.js');
+    const { group, name } = createPrimitive(type, size);
+    // A new layer is reversible in the same undo stack as ordinary transforms.
+    const info = this.addModel(group, name, { recordHistory: true });
+    const latest = this.layers[this.layers.length - 1];
+    this.selectParts(latest.parts.map((part) => part.id));
+    return info;
+  }
+
+  async exportModel(format, selectedOnly = false) {
+    // Reset temporary heatmaps/markers, but keep user-made transforms intact.
+    this.clearAnalysis();
+    const { collectExportMeshes, exportCadMeshes } = await import('./cadModeling.js');
+    const ids = selectedOnly ? [...this.selectedIds] : [];
+    if (selectedOnly && !ids.length) throw new Error('Selecione uma peça para exportar.');
+    const root = collectExportMeshes(this.parts, this.layers, ids);
+    return exportCadMeshes(root, format);
   }
 
   deleteSelected() {
