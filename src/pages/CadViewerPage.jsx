@@ -515,12 +515,16 @@ export default function CadViewerPage() {
               </div>
               {workspaceMode === 'model' && activeInspectorTool === 'primitive' && (
                 <div className="cad-modeling-panel">
-                  <label htmlFor="cad-primitive-type" className="cad-property-label">TIPO DE FORMA</label>
-                  <select id="cad-primitive-type" value={primitiveType}
-                    onChange={(event) => setPrimitiveType(event.target.value)}>
-                    <option value="box">Cubo</option><option value="sphere">Esfera</option>
-                    <option value="cylinder">Cilindro</option><option value="cone">Cone</option>
-                  </select>
+                  <span className="cad-property-label">TIPO DE FORMA</span>
+                  <div className="cad-option-grid" role="group" aria-label="Tipo de forma">
+                    {[
+                      ['box', 'Cubo'], ['sphere', 'Esfera'],
+                      ['cylinder', 'Cilindro'], ['cone', 'Cone'],
+                    ].map(([id, label]) => <button type="button" key={id}
+                      className={primitiveType === id ? 'cad-choice-active' : ''}
+                      aria-pressed={primitiveType === id}
+                      onClick={() => setPrimitiveType(id)}>{label}</button>)}
+                  </div>
                   <p><strong>{primitiveDrawing ? 'Desenhando forma…' : 'Clique e arraste sobre o canvas 3D.'}</strong></p>
                   <p>Pressione o botão esquerdo e mova o mouse para definir as dimensões. As medidas aparecem ao lado do ponteiro. Segure <strong>Shift</strong> para criar proporções iguais. Solte o botão para confirmar.</p>
                   <p>Um clique sem arrastar cancela a criação. A forma permanece nas coordenadas em que foi desenhada, sem alterar os modelos existentes.</p>
@@ -568,11 +572,13 @@ export default function CadViewerPage() {
               )}
               {workspaceMode === 'model' && activeInspectorTool === 'export' && (
                 <div className="cad-modeling-panel">
-                  <label htmlFor="cad-export-format" className="cad-property-label">FORMATO DE SAÍDA</label>
-                  <select id="cad-export-format" value={exportFormat} onChange={(event) => setExportFormat(event.target.value)}>
-                    <option value="stl">STL binário — geometria</option>
-                    <option value="ply">PLY binário — geometria e cores por vértice</option>
-                  </select>
+                  <span className="cad-property-label">FORMATO DE SAÍDA</span>
+                  <div className="cad-option-grid" role="group" aria-label="Formato de exportação">
+                    {[['stl','STL'],['ply','PLY']].map(([id,label]) => <button type="button" key={id}
+                      className={exportFormat === id ? 'cad-choice-active' : ''}
+                      aria-pressed={exportFormat === id}
+                      onClick={() => setExportFormat(id)}>{label}</button>)}
+                  </div>
                   <label className="cad-modeling-check">
                     <input type="checkbox" checked={exportSelectedOnly} onChange={(event) => setExportSelectedOnly(event.target.checked)}/>
                     Exportar somente a seleção
@@ -661,14 +667,14 @@ export default function CadViewerPage() {
                 <div className="cad-properties cad-tool-details">              {measureMode && (
                 <div className="cad-measure-result cad-advanced-measure">
                   <div className="cad-measure-title"><Crosshair size={15}/> MEDIÇÕES AVANÇADAS</div>
-                  <select aria-label="Tipo de medição" className="cad-measure-select"
-                    value={measureType} onChange={(event) => changeMeasureType(event.target.value)}>
-                    <option value="distance">Distância entre pontos</option>
-                    <option value="angle">Ângulo entre três pontos</option>
-                    <option value="diameter">Diâmetro por dois pontos</option>
-                    <option value="radius">Raio por dois pontos</option>
-                    <option value="thickness">Espessura pontual</option>
-                  </select>
+                  <div className="cad-option-grid" role="group" aria-label="Tipo de medição">
+                    {[
+                      ['distance','Distância'],['angle','Ângulo'],['diameter','Diâmetro'],
+                      ['radius','Raio'],['thickness','Espessura'],
+                    ].map(([id,label]) => <button type="button" key={id}
+                      className={measureType === id ? 'cad-choice-active' : ''}
+                      aria-pressed={measureType === id} onClick={() => changeMeasureType(id)}>{label}</button>)}
+                  </div>
                   {measurement?.error
                     ? <span role="status">{measurement.error}</span>
                     : measurement?.value != null
@@ -776,11 +782,13 @@ export default function CadViewerPage() {
 </div>
               )}
               {activeInspectorTool === 'display' && (          <div className="cad-control-block">
-            <label className="cad-control-label" htmlFor="cad-projection">PROJEÇÃO</label>
-            <select id="cad-projection" value={projection} onChange={(event) => changeProjection(event.target.value)} disabled={!ready}>
-              <option value="perspective">Perspectiva</option>
-              <option value="orthographic">Ortográfica</option>
-            </select>
+            <span className="cad-control-label">PROJEÇÃO</span>
+            <div className="cad-option-grid" role="group" aria-label="Projeção">
+              {[['perspective','Perspectiva'],['orthographic','Ortográfica']].map(([id,label]) =>
+                <button key={id} type="button" className={projection === id ? 'cad-choice-active' : ''}
+                  aria-pressed={projection === id} disabled={!ready}
+                  onClick={() => changeProjection(id)}>{label}</button>)}
+            </div>
             <span className="cad-control-label cad-spaced-label">MODO DE VISUALIZAÇÃO</span>
             <div className="cad-segmented">
               <button type="button" className={!wireframe ? 'cad-segment-active' : ''} onClick={() => toggle('wireframe', false)} disabled={!ready}>Sólido</button>
