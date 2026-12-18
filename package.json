@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "lint:warn": "eslint .",
     "test:ppr": "node --test tests/ppr-rules.test.js",
-    "test:agent": "node --test tests/agent-readiness.test.mjs"
+    "test:agent": "node --test tests/agent-readiness.test.mjs",
+    "test:cad": "node --test tests/cad-viewer.test.mjs tests/cad-analysis.test.mjs tests/cad-modeling.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
