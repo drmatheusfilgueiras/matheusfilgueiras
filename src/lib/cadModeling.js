@@ -26,6 +26,8 @@ export function createPrimitive(type, size = 20) {
     color: 0x9dbfdd, roughness: 0.6, metalness: 0.04, side: THREE.DoubleSide,
   }));
   mesh.name = label;
+  // Our CAD workspace uses Z as the vertical axis.
+  if (type === 'cylinder' || type === 'cone') mesh.rotation.x = Math.PI / 2;
   group.add(mesh);
   return { group, name: label };
 }
