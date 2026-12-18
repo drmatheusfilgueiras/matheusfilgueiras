@@ -274,21 +274,17 @@ export class CadEngine {
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = ({ box: 'Cubo', sphere: 'Esfera', cylinder: 'Cilindro', cone: 'Cone' })[type];
-      if (type === 'cylinder' || type === 'cone') mesh.rotation.x = Math.PI / 2;
+      // Geometry is oriented to the world Z axis. Never rotate the draft
+      // toward the camera: its base always rests on the XY worktable.
       preview.add(mesh);
       preview.position.copy(point);
-      preview.quaternion.copy(this.camera.quaternion);
-      if (type === 'cylinder' || type === 'cone') {
-        preview.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-      }
+      preview.quaternion.identity();
       preview.scale.setScalar(0.0001);
       this.scene.add(preview);
       this.primitiveDrag = {
         type, pointerId: event.pointerId, start: point, preview,
         screenX: event.clientX, screenY: event.clientY,
         plane: this.primitivePlane.clone(),
-        right: new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion),
-        up: new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion),
         pixelDistance: 0,
       };
       this.renderer.domElement.setPointerCapture(event.pointerId);
@@ -347,8 +343,8 @@ export class CadEngine {
     switch (type) {
       case 'box': return new THREE.BoxGeometry(1, 1, 1);
       case 'sphere': return new THREE.SphereGeometry(0.5, 48, 32);
-      case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, 48);
-      case 'cone': return new THREE.ConeGeometry(0.5, 1, 48);
+      case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, 48).rotateX(Math.PI / 2);
+      case 'cone': return new THREE.ConeGeometry(0.5, 1, 48).rotateX(Math.PI / 2);
       default: throw new Error('Forma desconhecida.');
     }
   }
@@ -368,12 +364,14 @@ export class CadEngine {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
     if (!plane) {
-      // Camera-facing plane through the orbit target: existing patient scans
-      // and their original coordinates are never moved to draw a new piece.
-      const normal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-      this.primitivePlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, this.controls.target);
+      // The worktable is always the global XY plane at Z=0, regardless
+      // of the camera orientation. This preserves all patient scan coordinates.
+      this.primitivePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     }
-    return ray.ray.intersectPlane(plane || this.primitivePlane, new THREE.Vector3());
+    const result = ray.ray.intersectPlane(plane || this.primitivePlane, new THREE.Vector3());
+    // Nearly edge-on views may produce distant/unstable intersections.
+    return result && [result.x, result.y, result.z].every(Number.isFinite) &&
+      result.distanceTo(this.controls.target) < 100000 ? result : null;
   }
 
   updatePrimitiveDrag(event) {
@@ -384,29 +382,35 @@ export class CadEngine {
     drag.lastPointer = { clientX: event.clientX, clientY: event.clientY, shiftKey: !!event.shiftKey };
     drag.pixelDistance = Math.hypot(event.clientX - drag.screenX, event.clientY - drag.screenY);
     const difference = point.clone().sub(drag.start);
-    let width = Math.max(Math.abs(difference.dot(drag.right)), 0.001);
-    let height = Math.max(Math.abs(difference.dot(drag.up)), 0.001);
-    let depth;
+    // X and Y always follow the table, not screen-space camera axes.
+    let width = Math.max(Math.abs(difference.x), 0.001);
+    let depth = Math.max(Math.abs(difference.y), 0.001);
+    let height = Math.max(width, depth) * 0.6;
     if (event.shiftKey) {
-      const uniform = Math.max(width, height);
-      width = uniform; height = uniform; depth = uniform;
-    } else {
-      depth = Math.max(width, height) * 0.6;
+      const uniform = Math.max(width, depth);
+      width = uniform; depth = uniform; height = uniform;
     }
     const cylindrical = drag.type === 'cylinder' || drag.type === 'cone';
     if (cylindrical) {
+      // Horizontal footprint controls diameter; the second drag dimension
+      // controls physical vertical height along world Z.
       const diameter = width;
+      height = event.shiftKey ? diameter : Math.max(Math.abs(difference.y), 0.001);
       drag.preview.scale.set(diameter, diameter, height);
     } else {
-      drag.preview.scale.set(width, height, depth);
+      drag.preview.scale.set(width, depth, height);
     }
-    drag.preview.position.copy(drag.start).add(difference.multiplyScalar(0.5));
+    drag.preview.position.set(
+      (point.x + drag.start.x) / 2,
+      (point.y + drag.start.y) / 2,
+      height / 2,
+    );
     const fmt = (value) => value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
     const units = this.callbacks.getMeasurementUnit?.() || 'un.';
     this.primitiveReadout.textContent = cylindrical
       ? 'Ø ' + fmt(width) + ' × altura ' + fmt(height) + ' ' + units
       : (drag.type === 'sphere' ? 'L ' : 'Largura ') + fmt(width) +
-        ' × altura ' + fmt(height) + ' × profundidade ' + fmt(depth) + ' ' + units;
+        ' × comprimento ' + fmt(depth) + ' × altura ' + fmt(height) + ' ' + units;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.primitiveReadout.style.left = THREE.MathUtils.clamp(event.clientX - rect.left + 14, 10, Math.max(10, rect.width - 240)) + 'px';
     this.primitiveReadout.style.top = THREE.MathUtils.clamp(event.clientY - rect.top + 16, 8, Math.max(8, rect.height - 65)) + 'px';
