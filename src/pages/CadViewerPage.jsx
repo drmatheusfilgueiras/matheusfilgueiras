@@ -562,6 +562,9 @@ export default function CadViewerPage() {
                       <div className="cad-boolean-summary" role="status">
                         Prévia gerada · {booleanPreview.triangles.toLocaleString('pt-BR')} triângulos
                       </div>
+                      {booleanPreview.warning && (
+                        <p className="cad-analysis-error" role="alert">{booleanPreview.warning}</p>
+                      )}
                       <button type="button" className="cad-modeling-action" onClick={confirmBoolean}>Confirmar e criar nova peça</button>
                       <button type="button" className="cad-analysis-clear" onClick={cancelBoolean}>Cancelar prévia</button>
                     </div>
