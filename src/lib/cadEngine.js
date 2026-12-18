@@ -855,7 +855,7 @@ export class CadEngine {
     this.scene.add(mesh);
     this.renderer.shadowMap.needsUpdate = true;
     return { triangles: Math.floor(geometry.getAttribute('position').count / 3),
-      operation, idA, idB };
+      operation, idA, idB, warning: geometry.userData.csgWarning || null };
   }
 
   confirmBooleanPreview() {
