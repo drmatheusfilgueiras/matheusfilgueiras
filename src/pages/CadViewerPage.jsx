@@ -1000,6 +1000,7 @@ export default function CadViewerPage() {
               <li><strong>Cores:</strong> aplique uma cor personalizada ou uma cor rápida a todas as peças selecionadas.</li>
               <li><strong>Histórico:</strong> Ctrl+Z desfaz e Ctrl+Y refaz transformações, cores, opacidade, visibilidade e exclusões. Também há botões em Ferramentas.</li>
               <li><strong>Excluir:</strong> selecione uma ou mais peças e pressione Delete. A exclusão pode ser desfeita.</li>
+              <li><strong>Criar formas no Modelador:</strong> escolha cubo, esfera, cilindro ou cone, pressione o botão esquerdo sobre o canvas e arraste para definir as dimensões. Segure Shift para manter proporções iguais; solte para confirmar, ou pressione Esc para cancelar.</li>
               <li><strong>Coordenadas originais:</strong> as peças mantêm a posição do arquivo, inclusive arcadas superior e inferior em oclusão quando exportadas no mesmo sistema de referência. Enquadrar move apenas a câmera.</li>
               <li><strong>Duplicar:</strong> clique no ícone de cópia ao lado de uma peça no explorador. A nova peça é independente e pode ser editada ou desfeita com Ctrl+Z.</li>
               <li><strong>Transformação:</strong> durante a movimentação, veja os valores numéricos ao lado do manipulador no objeto, comparados com a posição, rotação e escala originais.</li>
