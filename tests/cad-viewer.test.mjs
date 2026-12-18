@@ -62,7 +62,7 @@ test('opens ASCII PLY triangle meshes with vertex colors', () => {
     'property uchar red', 'property uchar green', 'property uchar blue',
     'element face 1', 'property list uchar int vertex_indices', 'end_header',
     '0 0 0 255 0 0', '20 0 0 0 255 0', '0 10 0 0 0 255', '3 0 1 2',
-  ].join('\\n') + '\\n';
+  ].join('\n') + '\n';
   const buffer = new TextEncoder().encode(source).buffer;
   const model = createPlyModel(buffer, 'colorido.ply');
   assert.equal(countTriangles(model), 1);
@@ -103,7 +103,7 @@ test('opens binary little-endian PLY triangle meshes', () => {
     'ply', 'format binary_little_endian 1.0', 'element vertex 3',
     'property float x', 'property float y', 'property float z',
     'element face 1', 'property list uchar int vertex_indices', 'end_header', '',
-  ].join('\\n');
+  ].join('\n');
   const headerBytes = new TextEncoder().encode(header);
   const bytes = new Uint8Array(headerBytes.length + 3 * 12 + 1 + 3 * 4);
   bytes.set(headerBytes);
@@ -124,7 +124,7 @@ test('opens binary little-endian PLY triangle meshes', () => {
 });
 
 test('rejects PLY point clouds without triangular faces', () => {
-  const content = 'ply\\nformat ascii 1.0\\nelement vertex 3\\nproperty float x\\nproperty float y\\nproperty float z\\nend_header\\n0 0 0\\n1 0 0\\n0 1 0\\n';
+  const content = 'ply\nformat ascii 1.0\\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n1 0 0\n0 1 0\n';
   assert.throws(() => createPlyModel(new TextEncoder().encode(content).buffer, 'points.ply'), /malha triangular/);
 });
 
