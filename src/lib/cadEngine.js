@@ -826,7 +826,15 @@ export class CadEngine {
     const generation = this.booleanGeneration;
     // Dynamic import preserves the light initial viewer bundle.
     const { computeBooleanGeometry } = await import('./cadBoolean.js');
-    const geometry = await computeBooleanGeometry(a.object, b.object, operation);
+    let geometry;
+    try {
+      geometry = await computeBooleanGeometry(a.object, b.object, operation);
+    } catch (error) {
+      // The default splitter is faster, but near-coplanar overlaps can
+      // require constrained Delaunay clipping. Invalid inputs still fail.
+      if (/malha|triângulos|topologia|coordenadas|simplifique/i.test(error?.message || '')) throw error;
+      geometry = await computeBooleanGeometry(a.object, b.object, operation, true);
+    }
     if (this.disposed || generation !== this.booleanGeneration) {
       geometry.dispose();
       return null;
