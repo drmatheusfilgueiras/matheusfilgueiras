@@ -768,6 +768,7 @@ export class CadEngine {
   }
 
   undo() {
+    this.clearBooleanPreview();
     this.endHistoryGesture();
     if (!this.undoStack.length || !this.model) return false;
     const current = this.captureState();
@@ -779,6 +780,7 @@ export class CadEngine {
   }
 
   redo() {
+    this.clearBooleanPreview();
     this.endHistoryGesture();
     if (!this.redoStack.length || !this.model) return false;
     const current = this.captureState();
@@ -836,6 +838,9 @@ export class CadEngine {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = { union: 'União', difference: 'Diferença', intersection: 'Interseção' }[operation];
     mesh.userData.cadBooleanPreview = true;
+    // Hide selection gizmos during preview, so the calculated result remains readable.
+    this.setTransformMode(null);
+    this.selectParts([]);
     const originals = [a, b].map((part) => ({ object: part.object, visible: part.object.visible }));
     for (const original of originals) original.object.visible = false;
     this.booleanPreview = { mesh, originals, idA, idB, operation };
@@ -881,6 +886,7 @@ export class CadEngine {
   }
 
   async exportModel(format, selectedOnly = false) {
+    this.clearBooleanPreview();
     // Reset temporary heatmaps/markers, but keep user-made transforms intact.
     this.clearAnalysis();
     const { collectExportMeshes, exportCadMeshes } = await import('./cadModeling.js');
@@ -891,6 +897,7 @@ export class CadEngine {
   }
 
   deleteSelected() {
+    this.clearBooleanPreview();
     this.clearAnalysis();
     if (!this.selectedIds.size) return false;
     const before = this.captureState();
