@@ -50,6 +50,8 @@ export class CadEngine {
     this.analysisOverlay = null;
     this.thicknessOverlay = null;
     this.analysisGeneration = 0;
+    this.booleanPreview = null;
+    this.booleanGeneration = 0;
     this.measurements = [];
     this.nextMeasurementId = 1;
     this.explodeAmount = 0;
@@ -509,6 +511,7 @@ export class CadEngine {
   }
 
   clearModel() {
+    this.clearBooleanPreview();
     this.finishPrimitiveDrag(false);
     this.setPrimitiveDrawType(null);
     this.clearAnalysis();
@@ -794,6 +797,87 @@ export class CadEngine {
     const latest = this.layers[this.layers.length - 1];
     this.selectParts(latest.parts.map((part) => part.id));
     return info;
+  }
+
+  clearBooleanPreview() {
+    this.booleanGeneration++;
+    const preview = this.booleanPreview;
+    this.booleanPreview = null;
+    if (!preview) return;
+    for (const original of preview.originals) original.object.visible = original.visible;
+    this.scene.remove(preview.mesh);
+    preview.mesh.geometry.dispose();
+    preview.mesh.material.dispose();
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  async previewBooleanOperation(idA, idB, operation) {
+    this.clearBooleanPreview();
+    this.clearAnalysis();
+    if (!idA || !idB || idA === idB) throw new Error('Escolha duas peças distintas.');
+    const find = (id) => this.parts.find((part) => part.id === id && !part.deleted &&
+      part.object.visible && this.layers.some((layer) =>
+        layer.id === part.layerId && !layer.deleted && layer.visible));
+    const a = find(idA), b = find(idB);
+    if (!a || !b) throw new Error('Selecione duas peças visíveis.');
+    if (this.explodeAmount) throw new Error('Restaure a montagem antes da operação booleana.');
+    const generation = this.booleanGeneration;
+    // Dynamic import preserves the light initial viewer bundle.
+    const { computeBooleanGeometry } = await import('./cadBoolean.js');
+    const geometry = await computeBooleanGeometry(a.object, b.object, operation);
+    if (this.disposed || generation !== this.booleanGeneration) {
+      geometry.dispose();
+      return null;
+    }
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x59b6e8, roughness: 0.62, metalness: 0.04,
+      transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: true,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = { union: 'União', difference: 'Diferença', intersection: 'Interseção' }[operation];
+    mesh.userData.cadBooleanPreview = true;
+    const originals = [a, b].map((part) => ({ object: part.object, visible: part.object.visible }));
+    for (const original of originals) original.object.visible = false;
+    this.booleanPreview = { mesh, originals, idA, idB, operation };
+    this.scene.add(mesh);
+    this.renderer.shadowMap.needsUpdate = true;
+    return { triangles: Math.floor(geometry.getAttribute('position').count / 3),
+      operation, idA, idB };
+  }
+
+  confirmBooleanPreview() {
+    const preview = this.booleanPreview;
+    if (!preview) throw new Error('Pré-visualize o resultado antes de confirmar.');
+    const resultGeometry = preview.mesh.geometry.clone();
+    const name = preview.mesh.name + ' · ' + preview.idA + ' / ' + preview.idB;
+    this.clearBooleanPreview();
+    const before = this.captureState();
+    const group = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x91b9e6, roughness: 0.62, metalness: 0.08, side: THREE.DoubleSide,
+    });
+    group.add(new THREE.Mesh(resultGeometry, material));
+    group.children[0].name = name;
+    try {
+      this.addModel(group, name, { skipFit: true });
+    } catch (error) {
+      group.traverse((part) => {
+        part.geometry?.dispose();
+        part.material?.dispose();
+      });
+      throw error;
+    }
+    // Sources remain in the tree for recovery, but are hidden to show only
+    // the resulting solid. Undo restores them and hides the added layer.
+    for (const id of [preview.idA, preview.idB]) {
+      const part = this.parts.find((item) => item.id === id);
+      if (part) part.object.visible = false;
+    }
+    this.selectParts(this.layers[this.layers.length - 1].parts.map((part) => part.id));
+    this.refreshBounds();
+    this.recordChange(before);
+    this.callbacks.onTransformChange?.(this.modelInfo());
+    return this.modelInfo();
   }
 
   async exportModel(format, selectedOnly = false) {
@@ -1737,6 +1821,7 @@ export class CadEngine {
   }
 
   dispose() {
+    this.clearBooleanPreview();
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
