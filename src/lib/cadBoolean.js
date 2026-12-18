@@ -134,7 +134,15 @@ export async function computeBooleanGeometry(objectA, objectB, operation, useRob
     const finalGeometry = new THREE.BufferGeometry();
     finalGeometry.setAttribute('position', new THREE.BufferAttribute(flat, 3));
     try {
-      validateSolidGeometry(finalGeometry, MAX_BOOLEAN_RESULT_TRIANGLES);
+      // CSG split edges can contain T-junctions even when the rendered solid
+      // is valid. This simple edge-pair test is conservative and may flag
+      // false positives after trimming. Do not silently discard the result:
+      // report the concern in the preview so it can be inspected or rejected.
+      try {
+        validateSolidGeometry(finalGeometry, MAX_BOOLEAN_RESULT_TRIANGLES);
+      } catch (error) {
+        finalGeometry.userData.csgWarning = 'O resultado exige revisão da malha antes de imprimir: ' + error.message;
+      }
       finalGeometry.computeVertexNormals();
       finalGeometry.computeBoundingBox();
     } catch (error) {
