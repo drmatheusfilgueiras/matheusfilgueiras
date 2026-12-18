@@ -10,7 +10,7 @@ export const BOOLEAN_OPERATIONS = Object.freeze([
 export const MAX_BOOLEAN_TRIANGLES = 80000;
 export const MAX_BOOLEAN_RESULT_TRIANGLES = 320000;
 
-export function validateSolidGeometry(geometry) {
+export function validateSolidGeometry(geometry, maxTriangles = MAX_BOOLEAN_TRIANGLES) {
   const position = geometry?.getAttribute('position');
   const indices = geometry?.index;
   const count = indices ? indices.count : position?.count || 0;
@@ -18,8 +18,8 @@ export function validateSolidGeometry(geometry) {
   if (!position || count < 12 || !Number.isInteger(triangles)) {
     throw new Error('A peça precisa ser uma malha triangular fechada.');
   }
-  if (triangles > MAX_BOOLEAN_TRIANGLES) {
-    throw new Error('A peça excede ' + MAX_BOOLEAN_TRIANGLES.toLocaleString('pt-BR') +
+  if (triangles > maxTriangles) {
+    throw new Error('A peça excede ' + maxTriangles.toLocaleString('pt-BR') +
       ' triângulos. Simplifique a malha antes desta operação.');
   }
   const box = new THREE.Box3().setFromBufferAttribute(position);
@@ -86,7 +86,7 @@ export function prepareSolidMesh(object) {
   return geometry;
 }
 
-export async function computeBooleanGeometry(objectA, objectB, operation) {
+export async function computeBooleanGeometry(objectA, objectB, operation, useRobustClipping = false) {
   const actions = ['union', 'difference', 'intersection'];
   if (!actions.includes(operation)) throw new Error('Operação booleana desconhecida.');
   if (objectA === objectB) throw new Error('Escolha duas peças diferentes.');
@@ -96,13 +96,14 @@ export async function computeBooleanGeometry(objectA, objectB, operation) {
     geometryB = prepareSolidMesh(objectB);
     // Lazy loaded to keep the basic viewer lightweight.
     const { Brush, Evaluator, ADDITION, SUBTRACTION, INTERSECTION } = await import('three-bvh-csg');
-    const brushA = new Brush(geometryA);
-    const brushB = new Brush(geometryB);
+    const brushA = new Brush(geometryA, new THREE.MeshStandardMaterial());
+    const brushB = new Brush(geometryB, new THREE.MeshStandardMaterial());
     brushA.updateMatrixWorld(true);
     brushB.updateMatrixWorld(true);
     const evaluator = new Evaluator();
     evaluator.attributes = ['position', 'normal'];
     evaluator.useGroups = false;
+    evaluator.useCDTClipping = useRobustClipping;
     const op = { union: ADDITION, difference: SUBTRACTION, intersection: INTERSECTION }[operation];
     const mesh = evaluator.evaluate(brushA, brushB, op);
     const result = mesh.geometry;
@@ -133,7 +134,7 @@ export async function computeBooleanGeometry(objectA, objectB, operation) {
     const finalGeometry = new THREE.BufferGeometry();
     finalGeometry.setAttribute('position', new THREE.BufferAttribute(flat, 3));
     try {
-      validateSolidGeometry(finalGeometry);
+      validateSolidGeometry(finalGeometry, MAX_BOOLEAN_RESULT_TRIANGLES);
       finalGeometry.computeVertexNormals();
       finalGeometry.computeBoundingBox();
     } catch (error) {
