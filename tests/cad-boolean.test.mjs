@@ -69,7 +69,7 @@ test('UI exposes non-destructive CSG preview, confirm and restore workflow', asy
   assert.match(engine, /for \(const original of preview.originals\) original.object.visible = original.visible/);
   assert.match(page, /\['boolean', 'Booleanas', Combine/);
   assert.match(page, /\['difference', 'Diferença'\]/);
-  assert.match(page, /União — A \+ B/);
+  assert.match(page, /\['union', 'União'\]/);
   assert.match(page, /\['intersection', 'Interseção'\]/);
   assert.match(page, /Pré-visualizar resultado/);
   assert.match(page, /Confirmar e criar nova peça/);
