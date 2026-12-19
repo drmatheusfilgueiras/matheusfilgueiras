@@ -5,7 +5,7 @@ import {
   Eye, EyeOff, FileBox, FileUp, Focus, Grid3X3, Layers3, LoaderCircle,
   Lock, LockOpen, Maximize2, Monitor, Moon, Move3D, PanelRightClose, PanelRightOpen, Rotate3D, Ruler,
   Copy, Expand, Palette, ScanSearch, Redo2, Scan, Scissors, Sun, Undo2, UploadCloud, X,
-  Shapes, Save, Combine,
+  Shapes, Save, Combine, Brush,
 } from 'lucide-react';
 import Seo from '@/components/Seo';
 import CadViewCube from '@/components/CadViewCube';
@@ -54,6 +54,11 @@ export default function CadViewerPage() {
   const [booleanBusy, setBooleanBusy] = useState(false);
   const [booleanPreview, setBooleanPreview] = useState(null);
   const [booleanError, setBooleanError] = useState('');
+  const [sculptBrush, setSculptBrush] = useState('smooth');
+  const [sculptRadius, setSculptRadius] = useState(5);
+  const [sculptStrength, setSculptStrength] = useState(25);
+  const [sculptDrawing, setSculptDrawing] = useState(false);
+  const [sculptError, setSculptError] = useState('');
   const [grid, setGrid] = useState(true);
   const [axes, setAxes] = useState(true);
   const [edges, setEdges] = useState(false);
@@ -99,6 +104,8 @@ export default function CadViewerPage() {
           onAnalysisReset: () => {
             if (!cancelled) { setAnalysisResult(null); setAnalysisError(''); }
           },
+          onSculptDrawing: (drawing) => { if (!cancelled) setSculptDrawing(drawing); },
+          onSculptError: (message) => { if (!cancelled) setSculptError(message); },
           onPrimitiveDrawing: (drawing) => { if (!cancelled) setPrimitiveDrawing(drawing); },
           onPrimitiveCreated: (info) => {
             if (cancelled) return;
@@ -284,6 +291,28 @@ export default function CadViewerPage() {
     }
   };
 
+  useEffect(() => {
+    const engine = viewerRef.current;
+    if (!engine) return undefined;
+    let cancelled = false;
+    if (ready && workspaceMode === 'model' && activeInspectorTool === 'sculpt') {
+      engine.setSculptMode({ mode: sculptBrush, radius: sculptRadius,
+        strength: sculptStrength / 100 }).then(() => {
+        if (cancelled) engine.setSculptMode(null);
+      }).catch((error) => { if (!cancelled) setSculptError(error?.message || 'Falha ao iniciar o pincel.'); });
+    } else {
+      engine.setSculptMode(null);
+    }
+    return () => { cancelled = true; };
+  }, [ready, workspaceMode, activeInspectorTool]);
+
+  useEffect(() => {
+    if (workspaceMode === 'model' && activeInspectorTool === 'sculpt') {
+      viewerRef.current?.updateSculptSettings({ mode: sculptBrush, radius: sculptRadius,
+        strength: sculptStrength / 100 });
+    }
+  }, [sculptBrush, sculptRadius, sculptStrength, workspaceMode, activeInspectorTool]);
+
   const switchWorkspace = (next) => {
     if (workspaceMode === next) return;
     cancelBoolean();
@@ -321,6 +350,7 @@ export default function CadViewerPage() {
     const next = activeInspectorTool === tool ? null : tool;
     if (next !== 'boolean') cancelBoolean();
     setActiveInspectorTool(next);
+    if (next === 'sculpt') setSculptError('');
     if (next !== 'measure' && measureMode) changeMeasure(false);
     if (!['translate', 'rotate', 'scale'].includes(next) && transformMode) {
       viewerRef.current?.setTransformMode(null);
@@ -475,6 +505,7 @@ export default function CadViewerPage() {
   const inspectorToolItems = workspaceMode === 'model' ? [
     ['primitive', 'Criar formas', Shapes, ready],
     ['boolean', 'Booleanas', Combine, hasModel],
+    ['sculpt', 'Esculpir', Brush, hasModel],
     ['export', 'Exportar', Save, hasModel],
     ['info', 'Informações', FileBox, true],
     ['translate', 'Posição', Move3D, !!selected?.length],
@@ -504,6 +535,7 @@ export default function CadViewerPage() {
               <div className="cad-active-tool-heading">
                 <strong>{({
                   info: 'Informações do modelo', primitive: 'Criar formas', boolean: 'Operações booleanas',
+                  sculpt: 'Pincéis de escultura',
                   export: 'Exportar modelos', measure: 'Medições avançadas',
                   expanded: 'Vista expandida', section: 'Recorte',
                   translate: 'Posição', rotate: 'Orientação', scale: 'Escala',
@@ -529,6 +561,40 @@ export default function CadViewerPage() {
                   <p>Pressione o botão esquerdo e mova o mouse para definir as dimensões. As medidas aparecem ao lado do ponteiro. Segure <strong>Shift</strong> para criar proporções iguais. Solte o botão para confirmar.</p>
                   <p>Um clique sem arrastar cancela a criação. A forma permanece nas coordenadas em que foi desenhada, sem alterar os modelos existentes.</p>
                   {modelingMessage && <span role="status" className="cad-modeling-status">{modelingMessage}</span>}
+                </div>
+              )}
+              {workspaceMode === 'model' && activeInspectorTool === 'sculpt' && (
+                <div className="cad-modeling-panel cad-sculpt-panel">
+                  <span className="cad-property-label">PINCEL</span>
+                  <div className="cad-sculpt-choices" role="group" aria-label="Pincel de escultura">
+                    {[
+                      ['smooth','Suavizar'], ['inflate','Inflar'], ['deflate','Reduzir'],
+                      ['pull','Puxar'], ['push','Empurrar'], ['flatten','Achatar'],
+                    ].map(([id, label]) => (
+                      <button type="button" key={id} aria-pressed={sculptBrush === id}
+                        className={sculptBrush === id ? 'cad-choice-active' : ''}
+                        onClick={() => setSculptBrush(id)}>{label}</button>
+                    ))}
+                  </div>
+                  <label htmlFor="cad-sculpt-radius" className="cad-sculpt-slider-label">
+                    Raio do pincel <strong>{sculptRadius} {currentUnit}</strong>
+                  </label>
+                  <input id="cad-sculpt-radius" type="range" min="0.5" max="50" step="0.5"
+                    value={sculptRadius} onChange={(event) => setSculptRadius(Number(event.target.value))}/>
+                  <label htmlFor="cad-sculpt-strength" className="cad-sculpt-slider-label">
+                    Intensidade <strong>{sculptStrength}%</strong>
+                  </label>
+                  <input id="cad-sculpt-strength" type="range" min="1" max="100" step="1"
+                    value={sculptStrength} onChange={(event) => setSculptStrength(Number(event.target.value))}/>
+                  <div className="cad-selection-summary">
+                    <div><span>Peça para esculpir</span>
+                      <strong>{selectedParts.length === 1 ? selectedParts[0]?.name :
+                        'Selecione exatamente uma malha no canvas'}</strong></div>
+                  </div>
+                  <p>Selecione uma peça e arraste o botão esquerdo sobre sua superfície. O círculo indica a área afetada. Para girar a câmera, use o botão direito; para cancelar o pincel, feche esta ferramenta.</p>
+                  <p>{sculptDrawing ? 'Editando a superfície…' :
+                    'Cada traço é uma operação que pode ser desfeita com Ctrl+Z.'}</p>
+                  {sculptError && <p role="alert" className="cad-analysis-error">{sculptError}</p>}
                 </div>
               )}
               {workspaceMode === 'model' && activeInspectorTool === 'boolean' && (
