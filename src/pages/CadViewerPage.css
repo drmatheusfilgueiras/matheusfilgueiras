@@ -622,3 +622,15 @@
 .cad-option-grid button:disabled { opacity: .5; }
 .cad-option-grid button:focus-visible, .cad-boolean-operations button:focus-visible {
   outline: 2px solid #3d93e1; outline-offset: 2px; }
+
+/* Phase 3: streamlined six-brush sculpting tools. */
+.cad-sculpt-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cad-sculpt-choices button { padding: 10px 5px; min-width: 0; background: #f5f8fc;
+  border: 1px solid #dce8f2; border-radius: 8px; color: #5a7791;
+  font-size: 10px; font-weight: 750; }
+.cad-sculpt-choices button.cad-choice-active { color: #0d6fbf; background: #eaf5ff; border-color: #9bc9ea; }
+.cad-sculpt-choices button:focus-visible { outline: 2px solid #387ac2; outline-offset: 2px; }
+.cad-sculpt-slider-label { display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: 7px; font-size: 11px; color: #587088; }
+.cad-sculpt-slider-label strong { font-variant-numeric: tabular-nums; color: #255579; }
+.cad-sculpt-panel input[type="range"] { width: 100%; min-width: 0; accent-color: #1174c5; }
