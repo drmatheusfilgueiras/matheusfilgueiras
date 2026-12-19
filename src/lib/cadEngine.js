@@ -52,6 +52,9 @@ export class CadEngine {
     this.analysisGeneration = 0;
     this.booleanPreview = null;
     this.booleanGeneration = 0;
+    this.sculptConfig = null;
+    this.sculptStroke = null;
+    this.sculptRevisions = new Map();
     this.measurements = [];
     this.nextMeasurementId = 1;
     this.explodeAmount = 0;
@@ -248,6 +251,66 @@ export class CadEngine {
     this.overlay = new THREE.Group();
     this.scene.add(this.overlay);
 
+    this.sculptCursor = new THREE.Mesh(
+      new THREE.RingGeometry(0.97, 1, 64),
+      new THREE.MeshBasicMaterial({ color: 0x6ed6ff, transparent: true, opacity: 0.88,
+        depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.sculptCursor.visible = false;
+    this.sculptCursor.renderOrder = 18;
+    this.sculptCursor.raycast = () => {};
+    this.scene.add(this.sculptCursor);
+    this.sculptRaycaster = new THREE.Raycaster();
+    this.onSculptDown = (event) => {
+      if (!this.sculptConfig || event.button !== 0 || this.sculptStroke) return;
+      const part = this.currentSculptPart();
+      if (!part) return;
+      const hit = this.sculptHit(event, part);
+      if (!hit) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      this.controls.enabled = false;
+      const before = this.captureState();
+      const source = part.object.geometry;
+      const working = source.clone();
+      part.object.geometry = working;
+      let topology;
+      try {
+        topology = this.makeSculptTopology(working);
+      } catch (error) {
+        part.object.geometry = source;
+        working.dispose();
+        this.controls.enabled = true;
+        this.callbacks.onSculptError?.(error.message);
+        return;
+      }
+      this.sculptStroke = { part, before, source, working, topology,
+        pointerId: event.pointerId, last: 0, moved: false, hits: 0 };
+      this.renderer.domElement.setPointerCapture(event.pointerId);
+      this.applySculptAt(event, hit);
+      this.callbacks.onSculptDrawing?.(true);
+    };
+    this.onSculptMove = (event) => {
+      if (!this.sculptConfig) return;
+      const part = this.sculptStroke?.part || this.currentSculptPart();
+      const hit = part && this.sculptHit(event, part);
+      if (hit) this.positionSculptCursor(hit.point);
+      else this.sculptCursor.visible = false;
+      if (!this.sculptStroke || this.sculptStroke.pointerId !== event.pointerId) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (hit && performance.now() - this.sculptStroke.last >= 24) this.applySculptAt(event, hit);
+    };
+    this.onSculptUp = (event) => {
+      if (!this.sculptStroke || this.sculptStroke.pointerId !== event.pointerId) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      this.finishSculptStroke(true);
+    };
+    this.onSculptCancel = (event) => {
+      if (this.sculptStroke && this.sculptStroke.pointerId === event.pointerId) this.finishSculptStroke(false);
+    };
+    this.renderer.domElement.addEventListener('pointerdown', this.onSculptDown, true);
+    this.renderer.domElement.addEventListener('pointermove', this.onSculptMove, true);
+    this.renderer.domElement.addEventListener('pointerup', this.onSculptUp, true);
+    this.renderer.domElement.addEventListener('pointercancel', this.onSculptCancel, true);
     this.startPointer = null;
     this.primitiveDrawType = null;
     this.primitiveDrag = null;
@@ -339,6 +402,126 @@ export class CadEngine {
       this.renderer.render(this.scene, this.camera);
     });
     this.notifyOrientation();
+  }
+
+  currentSculptPart() {
+    if (!this.sculptConfig || this.selectedIds.size !== 1) return null;
+    const id = [...this.selectedIds][0];
+    const part = this.parts.find((item) => item.id === id);
+    const layer = part && this.layers.find((item) => item.id === part.layerId);
+    return part && !part.deleted && part.object.visible && layer && !layer.deleted && layer.visible ? part : null;
+  }
+
+  sculptHit(event, part) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const coords = new THREE.Vector2(
+      (event.clientX - rect.left) / rect.width * 2 - 1,
+      -(event.clientY - rect.top) / rect.height * 2 + 1,
+    );
+    this.sculptRaycaster.setFromCamera(coords, this.camera);
+    const hits = this.sculptRaycaster.intersectObject(part.object, false);
+    return hits[0] || null;
+  }
+
+  positionSculptCursor(point) {
+    this.sculptCursor.visible = !!this.sculptConfig;
+    if (!this.sculptConfig) return;
+    this.sculptCursor.position.copy(point);
+    this.sculptCursor.quaternion.copy(this.camera.quaternion);
+    this.sculptCursor.scale.setScalar(this.sculptConfig.radius);
+  }
+
+  async ensureSculptTopology(geometry) {
+    const { buildSculptTopology } = await import('./cadSculpt.js');
+    return buildSculptTopology(geometry);
+  }
+
+  // Synchronous topology construction avoids promise races during pointerdown.
+  makeSculptTopology(geometry) {
+    if (!this.sculptTopologyBuilder) throw new Error('Ferramenta de escultura ainda não inicializada.');
+    return this.sculptTopologyBuilder(geometry);
+  }
+
+  async setSculptMode(config) {
+    this.finishSculptStroke(false);
+    this.sculptConfig = null;
+    this.sculptCursor.visible = false;
+    if (!config) return;
+    const { buildSculptTopology, applySculptDab, SCULPT_BRUSHES } = await import('./cadSculpt.js');
+    if (this.disposed) return;
+    if (!SCULPT_BRUSHES.some(({ id }) => id === config.mode)) return;
+    this.sculptTopologyBuilder = buildSculptTopology;
+    this.applySculptDab = applySculptDab;
+    this.sculptConfig = {
+      mode: config.mode,
+      radius: Math.max(0.01, Math.min(10000, Number(config.radius) || 5)),
+      strength: THREE.MathUtils.clamp(Number(config.strength) || 0.25, 0.01, 1),
+    };
+    this.setTransformMode(null);
+  }
+
+  updateSculptSettings(config) {
+    if (!this.sculptConfig) return;
+    this.sculptConfig.mode = config.mode || this.sculptConfig.mode;
+    this.sculptConfig.radius = Math.max(0.01, Math.min(10000, Number(config.radius) || 5));
+    this.sculptConfig.strength = THREE.MathUtils.clamp(Number(config.strength) || 0.25, 0.01, 1);
+  }
+
+  applySculptAt(event, hit) {
+    const stroke = this.sculptStroke;
+    if (!stroke || !this.sculptConfig) return;
+    const mesh = stroke.part.object;
+    mesh.updateWorldMatrix(true, false);
+    const inverse = mesh.matrixWorld.clone().invert();
+    const center = hit.point.clone().applyMatrix4(inverse);
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+    const worldNormal = hit.face?.normal?.clone().applyMatrix3(normalMatrix).normalize() ||
+      new THREE.Vector3(0, 0, 1);
+    const localNormal = worldNormal.clone().transformDirection(inverse);
+    const cameraDirection = this.camera.position.clone().sub(hit.point)
+      .transformDirection(inverse).normalize();
+    const scale = mesh.getWorldScale(new THREE.Vector3());
+    const radius = this.sculptConfig.radius / Math.max(scale.x, scale.y, scale.z, 1e-6);
+    const changes = this.applySculptDab(stroke.working, stroke.topology, {
+      mode: this.sculptConfig.mode, center, normal: localNormal, cameraDirection,
+      radius, strength: this.sculptConfig.strength,
+    });
+    stroke.last = performance.now();
+    stroke.hits += changes;
+    stroke.moved = stroke.moved || changes > 0;
+    this.positionSculptCursor(hit.point);
+  }
+
+  finishSculptStroke(commit) {
+    const stroke = this.sculptStroke;
+    if (!stroke) return;
+    this.sculptStroke = null;
+    if (this.renderer.domElement.hasPointerCapture(stroke.pointerId)) {
+      this.renderer.domElement.releasePointerCapture(stroke.pointerId);
+    }
+    this.controls.enabled = true;
+    this.sculptCursor.visible = false;
+    if (!commit || !stroke.moved) {
+      stroke.part.object.geometry = stroke.source;
+      stroke.working.dispose();
+    } else {
+      const part = stroke.part;
+      let versions = this.sculptRevisions.get(part.id);
+      if (!versions) {
+        versions = new Map([[0, stroke.source]]);
+        this.sculptRevisions.set(part.id, versions);
+        part.sculptRevision = 0;
+      }
+      const revision = Math.max(...versions.keys()) + 1;
+      versions.set(revision, stroke.working);
+      part.sculptRevision = revision;
+      part.triangles = trianglesIn(part.object);
+      this.recordChange(stroke.before);
+      this.refreshBounds();
+      this.callbacks.onTransformChange?.(this.modelInfo());
+    }
+    this.callbacks.onSculptDrawing?.(false);
   }
 
   primitiveGeometry(type) {
@@ -512,6 +695,9 @@ export class CadEngine {
 
   clearModel() {
     this.clearBooleanPreview();
+    this.finishSculptStroke(false);
+    this.sculptConfig = null;
+    this.sculptCursor.visible = false;
     this.finishPrimitiveDrag(false);
     this.setPrimitiveDrawType(null);
     this.clearAnalysis();
@@ -539,6 +725,7 @@ export class CadEngine {
     this.model = null;
     this.layers = [];
     this.parts = [];
+    this.sculptRevisions.clear();
     this.nextPartId = 1;
     this.nextLayerId = 1;
     this.transformControls.detach();
@@ -677,6 +864,7 @@ export class CadEngine {
       })),
       parts: this.parts.map((part) => ({
         id: part.id, deleted: !!part.deleted, visible: part.object.visible,
+        sculptRevision: part.sculptRevision || 0,
         transform: transform(part.pivot),
         colors: materialsOf(part.object).map((mat) => mat.color?.getHexString() || null),
       })),
@@ -754,6 +942,11 @@ export class CadEngine {
       if (!part) continue;
       part.deleted = state.deleted;
       part.object.visible = state.visible && !state.deleted;
+      const versions = this.sculptRevisions.get(part.id);
+      if (versions && versions.has(state.sculptRevision || 0)) {
+        part.object.geometry = versions.get(state.sculptRevision || 0);
+        part.sculptRevision = state.sculptRevision || 0;
+      }
       restoreTransform(part.pivot, state.transform);
       materialsOf(part.object).forEach((mat, index) => {
         if (mat.color && state.colors[index]) mat.color.set('#' + state.colors[index]);
@@ -1841,6 +2034,14 @@ export class CadEngine {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
+    this.finishSculptStroke(false);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onSculptDown, true);
+    this.renderer.domElement.removeEventListener('pointermove', this.onSculptMove, true);
+    this.renderer.domElement.removeEventListener('pointerup', this.onSculptUp, true);
+    this.renderer.domElement.removeEventListener('pointercancel', this.onSculptCancel, true);
+    this.scene.remove(this.sculptCursor);
+    this.sculptCursor.geometry.dispose();
+    this.sculptCursor.material.dispose();
     this.renderer.domElement.removeEventListener('pointerdown', this.onPrimitiveDown, true);
     this.renderer.domElement.removeEventListener('pointermove', this.onPrimitiveMove, true);
     this.renderer.domElement.removeEventListener('pointerup', this.onPrimitiveUp, true);
