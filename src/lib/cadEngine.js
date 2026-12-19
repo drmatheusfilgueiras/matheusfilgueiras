@@ -147,6 +147,10 @@ export class CadEngine {
         this.setPrecisionSnap(true);
         if (this.primitiveDrag?.lastPointer) this.updatePrimitiveDrag({ ...this.primitiveDrag.lastPointer, shiftKey: true });
       }
+      if (event.key === 'Escape' && this.sculptStroke) {
+        event.preventDefault();
+        this.finishSculptStroke(false);
+      }
       if (event.key === 'Escape' && this.primitiveDrag) {
         event.preventDefault();
         this.finishPrimitiveDrag(false);
@@ -161,6 +165,7 @@ export class CadEngine {
     this.onWindowBlur = () => {
       this.setPrecisionSnap(false);
       this.finishPrimitiveDrag(false);
+      this.finishSculptStroke(false);
     };
     window.addEventListener('keydown', this.onModifierDown);
     window.addEventListener('keyup', this.onModifierUp);
@@ -269,6 +274,7 @@ export class CadEngine {
       if (!hit) return;
       event.preventDefault(); event.stopImmediatePropagation();
       this.controls.enabled = false;
+      this.cameraMotion = null;
       const before = this.captureState();
       const source = part.object.geometry;
       const working = source.clone();
@@ -518,6 +524,7 @@ export class CadEngine {
       part.sculptRevision = revision;
       part.triangles = trianglesIn(part.object);
       this.recordChange(stroke.before);
+      this.pruneSculptRevisions();
       this.refreshBounds();
       this.callbacks.onTransformChange?.(this.modelInfo());
     }
@@ -725,6 +732,9 @@ export class CadEngine {
     this.model = null;
     this.layers = [];
     this.parts = [];
+    for (const versions of this.sculptRevisions.values()) {
+      for (const geometry of versions.values()) geometry.dispose();
+    }
     this.sculptRevisions.clear();
     this.nextPartId = 1;
     this.nextLayerId = 1;
@@ -888,6 +898,28 @@ export class CadEngine {
     if (this.undoStack.length > this.historyLimit) this.undoStack.shift();
     this.redoStack = [];
     this.callbacks.onHistoryChange?.({ undo: this.undoStack.length, redo: 0 });
+    this.pruneSculptRevisions();
+  }
+
+  pruneSculptRevisions() {
+    // A long sculpting session must not retain every obsolete geometry copy.
+    const used = new Map();
+    const mark = (partId, revision) => {
+      if (!used.has(partId)) used.set(partId, new Set());
+      used.get(partId).add(revision || 0);
+    };
+    for (const part of this.parts) mark(part.id, part.sculptRevision || 0);
+    for (const state of [...this.undoStack, ...this.redoStack]) {
+      for (const entry of state.parts) mark(entry.id, entry.sculptRevision || 0);
+    }
+    for (const [id, versions] of this.sculptRevisions) {
+      for (const [revision, geometry] of versions) {
+        if (used.get(id)?.has(revision)) continue;
+        // Only dispose old revisions that are not the displayed mesh.
+        if (!this.parts.some((part) => part.object.geometry === geometry)) geometry.dispose();
+        versions.delete(revision);
+      }
+    }
   }
 
   restoreState(snapshot) {
@@ -969,6 +1001,7 @@ export class CadEngine {
     this.redoStack.push(current);
     this.restoreState(previous);
     this.callbacks.onHistoryChange?.({ undo: this.undoStack.length, redo: this.redoStack.length });
+    this.pruneSculptRevisions();
     return true;
   }
 
@@ -981,6 +1014,7 @@ export class CadEngine {
     this.undoStack.push(current);
     this.restoreState(next);
     this.callbacks.onHistoryChange?.({ undo: this.undoStack.length, redo: this.redoStack.length });
+    this.pruneSculptRevisions();
     return true;
   }
 
