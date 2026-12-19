@@ -138,7 +138,7 @@ A mesma página `/visualizador3d` passou a oferecer dois modos de interface no c
 - `src/lib/cadEngine.js`: integra o núcleo ao motor, utiliza camadas e seleção já existentes e registra inserções no histórico. O registro de histórico foi expandido para tratar camadas adicionadas depois de uma captura anterior.
 - `src/pages/CadViewerPage.jsx`: alternância de modos e painéis contextuais de criação e exportação; `CadViewerPage.css`: aparência correspondente.
 - **Etapa 2 (primeira implementação)**: união, diferença e interseção entre malhas fechadas, com pré-visualização, confirmação não destrutiva, histórico e validação básica da topologia.
-- **Etapa 3 (não implementada ainda)**: pincéis de escultura (suavizar, inflar, desinflar, puxar, empurrar, achatar), com edição de geometria em cópia, armazenamento de estados e limites de desempenho.
+- **Etapa 3 (primeira implementação)**: pincéis de escultura (suavizar, inflar, reduzir, puxar, empurrar, achatar), editando a geometria numa cópia reversível com limite de vértices.
 - **Etapa 4 (não implementada ainda)**: corte permanente, separação de malhas, fechamento de superfícies e reparo.
 
 **Critérios de validação**: abrir dois modelos em oclusão no mesmo sistema de coordenadas; inserir um cilindro e movê-lo; testar desfazer/refazer da inserção; exportar o conjunto e a seleção em STL e PLY; reabrir cada arquivo exportado e comparar as coordenadas e orientações; verificar que peças ocultas não são exportadas. Validar também importações de PLY com cores e objetos com transformação aplicada. O recurso não é apresentado como ferramenta de metrologia ou preparação para impressão certificada até passar por esses testes reais no navegador.
@@ -168,3 +168,12 @@ O cálculo considera as matrizes globais das malhas e não recentraliza as coord
 - A implementação não assegura resultados clinicamente validados: casos tangentes, superfícies auto-intersectantes, defeitos sutis e operações numericamente instáveis ainda podem produzir erros. Uma malha pós-CSG também passa por verificação topológica. Testar os resultados em software independente antes de fabricar peças.
 
 **Testes importantes para homologação:** subtrair um cilindro de um cubo com ambos em posições diferentes da origem; confirmar que o furo atravessa o sólido; desfazer e refazer; exportar STL e reimportar; testar união e interseção entre cubos sobrepostos; testar dois modelos fechados distantes da origem (coordenadas de paciente); rejeitar superfícies abertas e malhas de scanner com furos; testar cancelamento da prévia; testar a mesma sequência com vista isométrica e lateral.
+
+
+## Modelador 3D — Etapa 3: escultura direta em malhas
+
+Abra **Modelar → Esculpir** na barra direita. A ferramenta aparece imediatamente abaixo do botão acionado. Selecione **uma única malha** diretamente na cena 3D e escolha o pincel por um botão (sem listas suspensas). Os seis modos iniciais são: **Suavizar** (redistribuir vértices segundo os vizinhos), **Inflar/Reduzir** (movimento ao longo das normais), **Puxar/Empurrar** (movimento na direção da câmera ou contrária) e **Achatar** (aproximar da tangente local). Ajuste o **raio** e a **intensidade** nos controles abaixo dos botões e **arraste o botão esquerdo** sobre a superfície para modificar a malha. O círculo de pré-visualização acompanha o ponteiro. O botão direito continua sendo usado para navegar com a câmera.
+
+Cada traço atua em uma cópia da geometria, sem alterar a origem do arquivo ou os outros objetos; ao soltá-lo, a nova geometria se torna uma revisão independente. **Ctrl+Z/Ctrl+Y** alterna entre revisões, inclusive após a transformação do modelo. A função reconhece vértices duplicados em posições idênticas (comuns em STL) e tenta movê-los juntos, reduzindo o risco de rachaduras no desenho. Pincéis de suavização usam a vizinhança da topologia da malha; normalização da superfície e preservação estrita de volume não são garantidas.
+
+**Limites da primeira implementação:** até **75.000 vértices por peça**; acima disso, simplificar o arquivo antes de esculpir. O processamento é local no navegador e, por enquanto, ainda não incorpora remalhamento, subdivisão automática ou testes completos de segurança para impressão. A superfície esculpida pode necessitar reparo antes de uso técnico. Validar inicialmente em malhas de teste, não diretamente em trabalhos clínicos.
