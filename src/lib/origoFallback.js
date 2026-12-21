@@ -32,6 +32,22 @@ const an01Components = Object.fromEntries(an01Entries.flatMap(entry=>entry.teeth
     url:'/origo-assets/v1/'+entry.code+'/'+tooth+'.stl'}];
 })));
 
+// Catalog placeholders: the seven components per segment have no published models yet.
+const an03Entries = [
+  ['AN03-01', 'Segmento anterior superior troquelizado', 'segmento-anterior-superior-troquelizado', 'superior'],
+  ['AN03-02', 'Segmento anterior inferior troquelizado', 'segmento-anterior-inferior-troquelizado', 'inferior'],
+  ['AN03-03', 'Segmento posterior superior direito troquelizado', 'segmento-posterior-superior-direito-troquelizado', 'superior'],
+  ['AN03-04', 'Segmento posterior superior esquerdo troquelizado', 'segmento-posterior-superior-esquerdo-troquelizado', 'superior'],
+  ['AN03-05', 'Segmento posterior inferior esquerdo troquelizado', 'segmento-posterior-inferior-esquerdo-troquelizado', 'inferior'],
+  ['AN03-06', 'Segmento posterior inferior direito troquelizado', 'segmento-posterior-inferior-direito-troquelizado', 'inferior'],
+];
+const an03Products = an03Entries.map(([code, name, slug, arch]) => ({
+  id:code, code, version:'V01', name, slug, arch,
+  specialty:'Anatomia Dentária', family:'Segmentos troquelizados',
+  category:'Segmentos troquelizados', assetsPending:true, previewUrl:null,
+  components:Array.from({length:7}, (_,index)=>code.toLowerCase()+'-pending-'+(index+1)),
+}));
+
 export const origoFallbackCatalog = {
   schemaVersion: 1,
   catalogVersion: '1.0',
@@ -43,7 +59,7 @@ export const origoFallbackCatalog = {
     components: [...teeth.map((tooth) => entry.code.toLowerCase() + '-' + tooth), entry.code.toLowerCase() + '-base'],
     previewUrl: '/origo-assets/v1/' + entry.code + '/preview.png',
     visualizationUrl: '/origo-assets/v1/visualization/' + entry.code + '-' + entry.version + '.glb',
-  })),...an01Products],
+  })),...an01Products,...an03Products],
   components: {...Object.fromEntries(entries.flatMap(entry => [...entry.teeth, null].map(tooth => {
     const suffix = tooth === null ? 'base' : String(tooth);
     const id = entry.code.toLowerCase() + '-' + suffix;
