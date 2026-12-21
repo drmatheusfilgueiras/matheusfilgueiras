@@ -5,6 +5,7 @@ import ScrollToTop from './components/ScrollToTop';
 import AppleTestPage from './pages/AppleTestPage';
 import ChatControlPage from './pages/ChatControlPage';
 import CadViewerPage from './pages/CadViewerPage';
+import OrigoPage from './pages/OrigoPage';
 import LogPage from './pages/LogPage';
 import PprPlannerPage from './pages/PprPlannerPage';
 import PreValidationBookPage from './pages/PreValidationBookPage';
@@ -46,6 +47,8 @@ function App() {
                 <Route path="/unidos_pela_bravura" element={<UnidosBravuraPage />} />
                 <Route path="/pre_validation_book" element={<PreValidationBookPage />} />
                 <Route path="/visualizador3d" element={<CadViewerPage />} />
+                <Route path="/origo" element={<OrigoPage />} />
+                <Route path="/origo/anatomia/:slug" element={<OrigoPage />} />
                 <Route path="/ppr" element={<PprPlannerPage />} />
                 <Route path="/log" element={<LogPage />} />
                 <Route path="/chat_control" element={<ChatControlPage />} />
