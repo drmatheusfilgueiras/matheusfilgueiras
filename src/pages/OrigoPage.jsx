@@ -396,7 +396,7 @@ export default function OrigoPage() {
                 <Layers size={32}/><span>{item.assetsPending ? 'Miniatura em preparação' : 'Prévia oficial indisponível'}</span>
               </div></div>
             <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
-              <span>{item.components.length} dentes · {item.assetsPending ? 'Acervo em preparação' : 'STL'}</span>
+              <span>{item.components.length} {item.assetsPending ? 'dentes · Acervo em preparação' : 'componentes · STL'}</span>
               <strong>{item.assetsPending ? 'Em preparação — arquivos ainda indisponíveis' : (published ? 'Visualizar modelo' : 'Consultar modelo')}
                 {!item.assetsPending && <ChevronRight size={16}/>}</strong>
             </div>
