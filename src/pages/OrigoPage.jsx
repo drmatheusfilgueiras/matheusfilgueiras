@@ -309,6 +309,8 @@ export default function OrigoPage() {
   return <div className="origo-page">
     <Helmet><title>ORIGO 3D — Biblioteca Odontológica Digital</title>
       <meta name="description" content="ORIGO 3D: biblioteca digital de geometrias odontológicas para ensino, pesquisa e aprendizagem."/>
+      <link rel="canonical" href={'https://matheusfilgueiras.com' +
+        (slug ? '/origo/anatomia/' + slug : '/origo')}/>
     </Helmet>
     <header className="origo-header">
       <Link to="/" className="origo-back"><ArrowLeft size={17}/> Site principal</Link>
