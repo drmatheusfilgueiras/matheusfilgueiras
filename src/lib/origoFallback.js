@@ -1,6 +1,4 @@
-// Offline catalog index bundled with the website. It is metadata-only: no
-// fabricated or substituted geometry is displayed while the official assets
-// have not been deployed. The authoritative catalog.json replaces this index.
+// Initial pilot: original STL files hosted separately from the application.
 const entries = [
   { code: 'AN02-04', version: 'V13', name: 'Arcada superior troquelizada',
     slug: 'arcada-superior-troquelizada', arch: 'superior',
@@ -14,14 +12,20 @@ const entries = [
 export const origoFallbackCatalog = {
   schemaVersion: 1,
   catalogVersion: '1.0',
-  publicationStatus: 'pending-assets',
-  metadataOnly: true,
+  publicationStatus: 'published',
+  metadataOnly: false,
   products: entries.map(({ teeth, ...entry }) => ({
     id: entry.code, ...entry,
     category: 'Arcadas troquelizadas',
     components: [...teeth.map((tooth) => entry.code.toLowerCase() + '-' + tooth), entry.code.toLowerCase() + '-base'],
-    previewUrl: '/origo-assets/v1/images/' + entry.code + '-' + entry.version + '.png',
+    previewUrl: '/origo-assets/v1/' + entry.code + '/preview.png',
     visualizationUrl: '/origo-assets/v1/visualization/' + entry.code + '-' + entry.version + '.glb',
   })),
-  components: {},
+  components: Object.fromEntries(entries.flatMap(entry => [...entry.teeth, null].map(tooth => {
+    const suffix = tooth === null ? 'base' : String(tooth);
+    const id = entry.code.toLowerCase() + '-' + suffix;
+    return [id, {id, tooth, name: tooth === null ? 'Base gengival' : 'Elemento ' + tooth,
+      sourceName: entry.code + '-' + entry.version + '-' + suffix + '.stl',
+      url: '/origo-assets/v1/' + entry.code + '/' + suffix + '.stl'}];
+  }))),
 };
