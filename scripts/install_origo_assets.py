@@ -116,8 +116,13 @@ def verify_and_prepare(root, publish=False):
     if len(set(checked)) != 38:
         raise ValueError("Esperados 34 STL, 2 GLB e 2 PNG distintos.")
     if publish:
-        # Publication is only allowed on explicit approval, and only with a
-        # complete, byte-verified set of assets. Otherwise keep it private.
+        # A CLI flag must never silently replace the missing legal metadata.
+        # The official manifest currently has no license or validation record.
+        if not catalog.get("license"):
+            raise ValueError("A licença do acervo não foi definida no catálogo. Publicação bloqueada.")
+        if not all(component.get("provenance") for component in catalog["components"].values()):
+            raise ValueError("Há componentes sem procedência registrada.")
+        # Publication is only allowed on explicit approval and verified assets.
         catalog["publicationStatus"] = "published"
     else:
         catalog["publicationStatus"] = "pending-review"
