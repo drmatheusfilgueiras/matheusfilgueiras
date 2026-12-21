@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'vite';
 
 const DOMAIN = 'https://matheusfilgueiras.com';
@@ -10,7 +10,10 @@ const pages = [
   ['/termos', 'termos.html', 'termos.md'],
   ['/unidos_pela_bravura', 'unidos_pela_bravura.html', 'unidos_pela_bravura.md'],
   ['/pre_validation_book', 'pre_validation_book.html', 'pre_validation_book.md'],
-  ['/visualizador3d', 'visualizador3d.html', 'visualizador3d.md']
+  ['/visualizador3d', 'visualizador3d.html', 'visualizador3d.md'],
+  ['/origo', 'origo.html', 'origo.md'],
+  ['/origo/anatomia/arcada-superior-troquelizada', 'origo/anatomia/arcada-superior-troquelizada.html', 'origo-superior.md'],
+  ['/origo/anatomia/arcada-inferior-troquelizada', 'origo/anatomia/arcada-inferior-troquelizada.html', 'origo-inferior.md']
 ];
 
 const baseTemplate = await readFile('dist/index.html', 'utf8');
@@ -80,6 +83,7 @@ try {
     const output = stripDefaultHead
       .replace('</head>', robots + head + '\n' + alternate + '</head>')
       .replace('<div id="root"></div>', '<div id="root" data-prerendered="true">' + markup + '</div>');
+    if (target.includes('/')) await mkdir('dist/' + target.slice(0, target.lastIndexOf('/')), { recursive: true });
     await writeFile('dist/' + target, output, 'utf8');
     await writeFile('dist/' + markdownFile, toMarkdown(markup), 'utf8');
     if (name === 'index') await writeFile('dist/index.html.md', toMarkdown(markup), 'utf8');
