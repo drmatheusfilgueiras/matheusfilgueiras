@@ -166,7 +166,20 @@ export default function OrigoPage() {
       }
       if (!cancelled) engine.fit();
 
-    }).catch((error) => { if (!cancelled) setLoadError('Não foi possível abrir a prévia 3D: ' + error.message); })
+    }).catch((error) => {
+      if (cancelled) return;
+      if (/dynamically imported module|Importing a module script failed|Loading chunk/i.test(error.message)) {
+        const key = 'origo-chunk-retry:' + location.pathname;
+        try {
+          if (Date.now() - Number(sessionStorage.getItem(key)||0) > 60000) {
+            sessionStorage.setItem(key,String(Date.now()));
+            location.reload();
+            return;
+          }
+        } catch {}
+        setLoadError('O visualizador não foi carregado. Atualize a página (Ctrl + F5).');
+      } else setLoadError('Não foi possível abrir a prévia 3D: ' + error.message);
+    })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
