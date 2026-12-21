@@ -1,11 +1,12 @@
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import AppleTestPage from './pages/AppleTestPage';
 import UnidosBravuraPage from './pages/UnidosBravuraPage';
 import PreValidationBookPage from './pages/PreValidationBookPage';
 import CadViewerPage from './pages/CadViewerPage';
+import OrigoPage from './pages/OrigoPage';
 import { AboutPage, ContactPage, PrivacyPage, TermsPage } from './components/PublicInfoPages';
 
 const PUBLIC_PAGES = {
@@ -16,7 +17,10 @@ const PUBLIC_PAGES = {
   '/termos': TermsPage,
   '/unidos_pela_bravura': UnidosBravuraPage,
   '/pre_validation_book': PreValidationBookPage,
-  '/visualizador3d': CadViewerPage
+  '/visualizador3d': CadViewerPage,
+  '/origo': OrigoPage,
+  '/origo/anatomia/arcada-superior-troquelizada': OrigoPage,
+  '/origo/anatomia/arcada-inferior-troquelizada': OrigoPage
 };
 
 export function renderPage(pathname) {
@@ -24,7 +28,12 @@ export function renderPage(pathname) {
   if (!Component) throw new Error('Unknown static prerender route: ' + pathname);
   const markup = renderToString(
     <MemoryRouter initialEntries={[pathname]}>
-      <Component />
+      {pathname.startsWith('/origo') ? (
+        <Routes>
+          <Route path="/origo" element={<OrigoPage />} />
+          <Route path="/origo/anatomia/:slug" element={<OrigoPage />} />
+        </Routes>
+      ) : <Component />}
     </MemoryRouter>
   );
   const helmet = Helmet.renderStatic();
