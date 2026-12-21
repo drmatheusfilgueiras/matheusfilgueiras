@@ -310,7 +310,7 @@ export default function OrigoPage() {
       <div className="origo-selection-summary">{selected.length ? selected.map((id)=>catalog.components[id]?.name).join(' · ') : 'Nenhum componente selecionado'}</div>
       <div className="origo-odontogram-label">Odontograma</div>
       <div className="origo-odontogram">
-        {(product.code==='AN02-04' ? upper : lower).map((tooth)=>{
+        {(product.arch==='superior' ? upper : lower).map((tooth)=>{
           const c=byTooth.get(String(tooth));
           const meta=modelInfo?.parts.find((item)=>item.name===c?.id);
           return <button key={tooth} type="button"
@@ -321,8 +321,8 @@ export default function OrigoPage() {
       </div>
       <div className="origo-inline">
         <button onClick={()=>setMultiMobile(!multiMobile)} aria-pressed={multiMobile}>{multiMobile?'Multisseleção ativada':'Ativar multisseleção'}</button>
-        <button onClick={()=>toggleComponent(byTooth.get('base')?.id,multiMobile)}
-          aria-pressed={selected.includes(byTooth.get('base')?.id)}>Base gengival</button>
+        {byTooth.has('base') && <button onClick={()=>toggleComponent(byTooth.get('base')?.id,multiMobile)}
+          aria-pressed={selected.includes(byTooth.get('base')?.id)}>Base gengival</button>}
       </div>
       {selected.length===1 && <button className="origo-download-single" onClick={()=>downloadOne(catalog.components[selected[0]])}>
         <Download size={15}/> Baixar STL selecionado
