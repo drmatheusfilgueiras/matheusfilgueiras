@@ -1,7 +1,7 @@
 // Restore the verified AN01 source STL files into the static build output.
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
@@ -53,7 +53,11 @@ try {
       }
       const destination = join(output, item.archiveMember);
       await mkdir(resolve(destination, '..'), {recursive: true});
-      await cp(file, destination);
+      try { await rename(file, destination); }
+      catch (error) {
+        if (error.code !== 'EXDEV') throw error;
+        await cp(file, destination);
+      }
       components[item.id] = item;
     }
     const upper = code.endsWith('SUPERIOR');
