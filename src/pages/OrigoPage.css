@@ -118,3 +118,44 @@
 
 /* Catalog only: compact introduction, hierarchy and consistent original previews. */
 .origo-catalog{padding-block:clamp(30px,4vw,56px) 64px}.origo-catalog .origo-intro{max-width:760px;margin:0 auto 24px}.origo-catalog .origo-intro h1{font-size:clamp(30px,4vw,48px);margin:8px 0 10px;line-height:1.12}.origo-catalog .origo-intro p{font-size:15px;line-height:1.55}.origo-catalog .origo-search{margin-bottom:20px;max-width:760px}.origo-search button{border:0;background:transparent;color:inherit;display:flex;align-items:center;padding:5px}.origo-specialties{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:30px}.origo-specialties button{background:#192635;border:1px solid #34475a;color:#b8c8d7;border-radius:4px;padding:10px 16px;font-size:13px}.origo-specialties button[aria-pressed=true]{background:#2b4357;color:#f0f4f8;border-color:#9ed0e6}.origo-specialties small{margin-left:7px;color:#9ed0e6}.origo-results-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.origo-results-heading h2{font-size:22px;font-weight:400;margin:0}.origo-results-heading span{font-size:12px;color:#b8c8d7}.origo-catalog-group{margin-bottom:30px}.origo-catalog-group .origo-category{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;padding:10px 0;margin-bottom:16px}.origo-catalog-group .origo-category h3{font-size:15px;font-weight:500;margin:0}.origo-catalog-group .origo-category small{margin:0;color:#b8c8d7}.origo-catalog .origo-card-image{height:auto;aspect-ratio:16/10;background:#121d2b;padding:12px;box-sizing:border-box}.origo-catalog .origo-card-image img{width:100%;height:100%;object-fit:contain;object-position:center}.origo-card-image [hidden]{display:none!important}.origo-catalog .origo-card-body{padding:18px 22px}.origo-catalog .origo-card h2{font-size:20px}.origo-catalog .origo-card-body strong{margin-top:14px}.origo-empty{color:#b8c8d7;text-align:center;padding:24px}.origo-empty button{color:#9ed0e6;background:none;border:0;text-decoration:underline}@media(max-width:760px){.origo-catalog{padding-block:28px 48px}.origo-specialties{justify-content:flex-start;margin-bottom:22px}.origo-catalog .origo-cards{grid-template-columns:1fr}.origo-catalog .origo-card-image{height:auto;aspect-ratio:16/10}.origo-catalog .origo-card-body{padding:16px}}
+
+/* Refined ORIGO visual system — scoped, no changes to geometry or controls. */
+.origo-page{--origo-surface:#192635;--origo-edge:rgba(169,195,218,.17);--origo-accent:#9ed0e6;--origo-radius:18px}
+.origo-page .origo-header{border-bottom:1px solid var(--origo-edge);background:#121d2bf5}
+.origo-page .origo-back,.origo-page .origo-header-link{border-radius:999px;padding:9px 12px;transition:background-color .18s}
+.origo-page .origo-back:hover,.origo-page .origo-header-link:hover{background:#ffffff0a}
+.origo-page .origo-catalog{width:min(1120px,calc(100% - 48px));padding-block:clamp(38px,5vw,70px) 64px}
+.origo-page .origo-intro{margin-bottom:30px}
+.origo-page .origo-intro h1{font-weight:300;letter-spacing:-.045em;font-size:clamp(32px,4.2vw,52px)}
+.origo-page .origo-kicker{letter-spacing:.19em;font-size:10px}
+.origo-page .origo-search{border-radius:999px;height:54px;padding-inline:20px;border-color:var(--origo-edge);background:#192635;box-shadow:0 6px 24px #00000012}
+.origo-page .origo-search:focus-within{border-color:#9ed0e699}
+.origo-page .origo-search input:focus-visible{outline:none}
+.origo-page .origo-specialties{gap:8px;margin-bottom:36px}
+.origo-page .origo-specialties button{border-radius:999px;padding:9px 17px;background:transparent;border-color:var(--origo-edge);font-weight:400}
+.origo-page .origo-specialties button[aria-pressed=true]{background:#9ed0e61a;border-color:#9ed0e65c;color:#f0f4f8}
+.origo-page .origo-specialties button:hover{border-color:#9ed0e680}
+.origo-page .origo-results-heading h2{font-size:24px;font-weight:400;letter-spacing:-.035em}
+.origo-page .origo-catalog-group .origo-category{border-color:var(--origo-edge);padding-bottom:12px}
+.origo-page .origo-cards{gap:22px}
+.origo-page .origo-card{border-radius:22px;background:var(--origo-surface);border:1px solid var(--origo-edge);padding:8px;box-shadow:0 8px 24px #00000012;display:flex;flex-direction:column}
+.origo-page .origo-card:hover{border-color:#9ed0e66b;transform:translateY(-2px)}
+.origo-page .origo-card-image{border-radius:15px;overflow:hidden;background:#121d2b;padding:12px}
+.origo-page .origo-card-body{padding:18px 18px 16px;flex:1;display:flex;flex-direction:column}
+.origo-page .origo-card h2{font-weight:400;font-size:22px;letter-spacing:-.035em}
+.origo-page .origo-card-body strong{margin-top:18px;font-size:13px;font-weight:500;justify-content:space-between}
+.origo-page .origo-card-body>span{font-size:13px}
+.origo-page .origo-card-body small{font-weight:400;letter-spacing:.08em}
+.origo-page .origo-pending-message,.origo-page .origo-catalog-status{border-radius:16px;border-color:var(--origo-edge)}
+.origo-page .origo-left,.origo-page .origo-right,.origo-page .origo-viewer-heading{border-color:var(--origo-edge)}
+.origo-page .origo-context,.origo-page .origo-tool-panel{border-radius:15px;border-color:var(--origo-edge)}
+.origo-page .origo-tool-grid button,.origo-page .origo-tool-content button,.origo-page .origo-selection-summary,.origo-page .origo-collapse,.origo-page .origo-tree a{border-radius:11px;border-color:var(--origo-edge)}
+.origo-page .origo-tool-grid button{min-height:46px;background:#223244}
+.origo-page .origo-tool-grid button.is-active{background:#9ed0e61a;border-color:#9ed0e680}
+.origo-page .origo-tool-heading,.origo-page .origo-technical-toggle{border-color:var(--origo-edge)}
+.origo-page .origo-odontogram button{border-radius:8px}
+.origo-page .origo-illuminate,.origo-page .origo-canvas-hint{border-radius:999px}
+.origo-page .origo-overlay{border-radius:16px}
+.origo-page .origo-footer{background:#121d2b;border-color:var(--origo-edge);font-size:11px}
+@media(max-width:760px){.origo-page .origo-catalog{width:calc(100% - 32px);padding-block:32px 48px}.origo-page .origo-intro{margin-bottom:22px}.origo-page .origo-specialties{margin-bottom:24px}.origo-page .origo-card{border-radius:18px;padding:6px}.origo-page .origo-card-image{border-radius:12px}.origo-page .origo-card-body{padding:16px}.origo-page .origo-back{font-size:0;padding:8px}.origo-page .origo-card h2{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.origo-page .origo-card:hover{transform:none}.origo-page .origo-card:hover img{transform:none}.origo-page .origo-back,.origo-page .origo-header-link{transition:none}}
