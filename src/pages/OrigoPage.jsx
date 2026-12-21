@@ -23,6 +23,14 @@ const choices = [
   ['download','Download',Download],
 ];
 
+const specialtyNames = {AN:'Anatomia Dentária',PF:'Prótese Fixa',PT:'Prótese Total',PPR:'Prótese Parcial Removível',DE:'Dentística',IM:'Implantodontia',DX:'Dispositivos experimentais'};
+const classify = (item) => {
+  const prefix = String(item.code || '').match(/^[A-Z]+/)?.[0] || '';
+  const specialty = item.specialty || specialtyNames[prefix] || 'Outras geometrias';
+  const family = item.family || (prefix==='AN' ? (String(item.code).startsWith('AN01') ? 'Dentes individuais' : String(item.code).startsWith('AN02') ? 'Arcadas dentárias' : 'Anatomia') : specialty);
+  return {specialty, family, category:item.category || family};
+};
+const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const fmt = (bytes) => bytes >= 1048576
   ? (bytes / 1048576).toLocaleString('pt-BR',{maximumFractionDigits:1}) + ' MB'
   : (bytes / 1024).toLocaleString('pt-BR',{maximumFractionDigits:0}) + ' KB';
@@ -44,7 +52,7 @@ export default function OrigoPage() {
   const [search, setSearch] = useState('');
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
-  const [expandedCategory, setExpandedCategory] = useState(true);
+  const [specialtyFilter, setSpecialtyFilter] = useState('');
   const [activeTool, setActiveTool] = useState('components');
   const [selected, setSelected] = useState([]);
   const [modelInfo, setModelInfo] = useState(null);
@@ -78,10 +86,19 @@ export default function OrigoPage() {
     .map((id) => catalog?.components?.[id]).filter(Boolean) || [], [product,catalog]);
   const byTooth = useMemo(() => new Map(componentRecords.map((component) =>
     [component.tooth === null ? 'base' : String(component.tooth), component])), [componentRecords]);
-  const visibleProducts = products.filter((item) => {
-    const text = [item.name,item.code,item.category,item.version, ...item.components].join(' ').toLowerCase();
-    return text.includes(search.toLowerCase().trim());
+  const specialties = [...new Set(products.map(item=>classify(item).specialty))];
+  const visibleProducts = products.filter(item => {
+    const meta=classify(item);
+    const text=normalize([item.name,item.code,item.version,meta.specialty,meta.family,meta.category,...item.components].join(' '));
+    return (!specialtyFilter || meta.specialty===specialtyFilter) && normalize(search).trim().split(/\s+/).every(word=>text.includes(word));
   });
+  const groups = Object.values(visibleProducts.reduce((acc,item)=>{
+    const meta=classify(item);
+    const key=JSON.stringify([meta.specialty,meta.family,meta.category]);
+    if(!acc[key]) acc[key]={...meta,items:[]};
+    acc[key].items.push(item);
+    return acc;
+  },{}));
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -294,27 +311,30 @@ export default function OrigoPage() {
         'As versões originais e os metadados estão em revisão antes da disponibilização pública.'}</div>
       <Link to="/" className="origo-text-link">Voltar ao site</Link>
     </main> : !slug ? <main className="origo-catalog">
-      <div className="origo-intro"><img className="origo-intro-symbol" src="/assets/brand/origo-symbol.svg" alt="Símbolo ORIGO 3D" width="104" height="104"/><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
+      <div className="origo-intro"><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
         <h1>O conhecimento ganha forma.</h1>
-        <p>O ORIGO 3D é uma biblioteca digital de modelos odontológicos tridimensionais desenvolvida para apoiar o ensino, a pesquisa e a aprendizagem em odontologia.</p>
+        <p>Explore geometrias odontológicas tridimensionais para ensino, pesquisa e aprendizagem.</p>
       </div>
-      {!published && <div className="origo-catalog-status" role="status">Acervo em preparação: o catálogo pode ser consultado, mas a visualização 3D e os downloads estarão disponíveis após a publicação dos arquivos oficiais.</div>}
+      {!published && <div className="origo-catalog-status" role="status">Acervo em preparação: visualização e downloads disponíveis após publicação oficial.</div>}
       <div className="origo-search"><Search size={18}/><input aria-label="Pesquisar modelos" placeholder="Pesquisar modelos, elementos e códigos…"
-        value={search} onChange={(e)=>{setSearch(e.target.value);setExpandedCategory(true);}}/></div>
-      <div className="origo-category"><button onClick={()=>setExpandedCategory(!expandedCategory)} aria-expanded={expandedCategory}>
-        <span>Anatomia Dentária <small>Arcadas dentárias / Arcadas troquelizadas</small></span><ChevronDown size={17}/>
-      </button></div>
-      {expandedCategory && <div className="origo-cards">
-        {visibleProducts.map((item)=><Link key={item.id} to={'/origo/anatomia/'+item.slug} className="origo-card">
-          <div className="origo-card-image">{published
-            ? <img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy"/>
-            : <div className="origo-card-awaiting"><Layers size={32}/><span>Prévia oficial pendente de publicação</span></div>}</div>
+        value={search} onChange={e=>setSearch(e.target.value)}/>{search && <button type="button" aria-label="Limpar pesquisa" onClick={()=>setSearch('')}><X size={16}/></button>}</div>
+      <nav className="origo-specialties" aria-label="Especialidades">
+        <button type="button" aria-pressed={!specialtyFilter} onClick={()=>setSpecialtyFilter('')}>Todo o acervo <small>{products.length}</small></button>
+        {specialties.map(name=><button type="button" key={name} aria-pressed={specialtyFilter===name} onClick={()=>setSpecialtyFilter(name)}>{name} <small>{products.filter(item=>classify(item).specialty===name).length}</small></button>)}
+      </nav>
+      <div className="origo-results-heading"><h2>Explore o acervo</h2><span role="status">{visibleProducts.length} {visibleProducts.length===1?'modelo':'modelos'}</span></div>
+      {groups.map(group=><section className="origo-catalog-group" key={JSON.stringify([group.specialty,group.family,group.category])}>
+        <div className="origo-category"><h3>{group.specialty}</h3><small>{[group.family,group.category].filter((v,i,a)=>a.indexOf(v)===i&&v!==group.specialty).join(' / ')}</small></div>
+        <div className="origo-cards">{group.items.map(item=><Link key={item.id} to={'/origo/anatomia/'+item.slug} className="origo-card">
+          <div className="origo-card-image">{published && item.previewUrl
+            ? <img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy" decoding="async" onError={e=>{e.currentTarget.hidden=true;e.currentTarget.nextElementSibling.hidden=false;}}/>
+            : null}<div className="origo-card-awaiting" hidden={Boolean(published && item.previewUrl)}><Layers size={32}/><span>Prévia oficial indisponível</span></div></div>
           <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
-            <span>Arcadas troquelizadas · {item.components.length} componentes</span>
-            <strong>{published ? 'Visualizar modelo' : 'Consultar ficha do produto'} <ChevronRight size={16}/></strong>
-          </div></Link>)}
-        {!visibleProducts.length && <p>Nenhum modelo encontrado.</p>}
-      </div>}
+            <span>{item.components.length} componentes · STL</span>
+            <strong>{published ? 'Visualizar modelo' : 'Consultar modelo'} <ChevronRight size={16}/></strong>
+          </div></Link>)}</div>
+      </section>)}
+      {!visibleProducts.length && <p className="origo-empty">Nenhum modelo encontrado. <button onClick={()=>{setSearch('');setSpecialtyFilter('');}}>Limpar filtros</button></p>}
     </main> : !product ? <main className="origo-pending"><h1>Produto não encontrado.</h1><Link to="/origo">Voltar à biblioteca</Link></main> : !published ?
     <main className="origo-pending origo-product-awaiting">
       <span className="origo-kicker">ANATOMIA DENTÁRIA · {product.code}</span>
