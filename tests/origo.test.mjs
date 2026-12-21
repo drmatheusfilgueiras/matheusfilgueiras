@@ -10,6 +10,11 @@ test('ORIGO has independent catalog and shareable product routes without changin
   assert.match(app,/path="\/origo"/);
   assert.match(app,/path="\/origo\/anatomia\/:slug"/);
   assert.match(app,/path="\/visualizador3d"/);
+  const prerender = await source('scripts/prerender.mjs');
+  const rewrites = await source('public/.htaccess');
+  assert.match(prerender,/dentes-superiores-individuais\.html/);
+  assert.match(prerender,/dentes-inferiores-individuais\.html/);
+  assert.match(rewrites,/dentes-superiores-individuais\|dentes-inferiores-individuais/);
   assert.match(page,/ORIGO 3D/);
   assert.match(page,/Open Repository of Interactive Geometries in Odontology/);
   assert.match(page,/Making science tangible/);
@@ -26,7 +31,7 @@ test('ORIGO uses direct selection, FDI odontogram, inline contextual tools and o
   assert.match(page,/event\.shiftKey \|\| multiMobile/);
   assert.match(page,/new STLLoader\(\)/);
   assert.match(page,/fetch\(component\.url, \{signal\}\)/);
-  assert.match(page,/loader\.parse\(buffer\)/);
+  assert.match(page,/loader\.parse\(buffers\[j\]\)/);
   assert.match(page,/setLoadProgress/);
   assert.match(page,/pair\.some\(\(\[id\]\)=>id===activeTool\)/);
   assert.match(page,/selected\.map\(\(id\)=>catalog\.components\[id\]\)/);
@@ -56,10 +61,28 @@ test('missing hosted catalog uses the two pilot arches', async () => {
   assert.match(page, /useState\(origoFallbackCatalog\)/);
   assert.match(page, /const products = catalog\?\.products \|\| \[\]/);
   assert.match(page, /!published && <div className="origo-catalog-status"/);
-  assert.match(page, /Prévia oficial pendente de publicação/);
-  assert.match(page, /!product \? [\s\S]*? !published \?/);
+  assert.match(page, /Prévia em breve/);
+  assert.match(page, /const fallback = origoFallbackCatalog\.products\.filter\(item=>!known\.has\(item\.id\)\)/);
+  assert.match(page, /\(!published \|\| product\.assetsPending\)/);
   assert.match(fallback, /publicationStatus: 'published'/);
   assert.match(fallback, /392875428/);
   assert.match(fallback, /460683328/);
   assert.match(fallback, /metadataOnly: false/);
+});
+
+test('AN01 manifest identifies 32 distinct original STL assets and both FDI arches', async () => {
+  const manifest = JSON.parse(await source('data/AN01_ORIGO_manifest.json'));
+  const components = Object.values(manifest.components);
+  assert.equal(components.length, 32);
+  assert.equal(new Set(components.map(item => item.url)).size, 32);
+  for (const [code, quadrants, version] of [
+    ['AN01-SUPERIOR', [1, 2], 'V01'], ['AN01-INFERIOR', [3, 4], 'V02'],
+  ]) {
+    const group = components.filter(item => item.archiveMember.includes(`/${code}/`));
+    assert.deepEqual(group.map(item => item.tooth).sort((a,b) => a-b),
+      quadrants.flatMap(q => Array.from({length:8}, (_, i) => q*10+i+1)));
+    assert.ok(group.every(item => item.version === version && item.format === 'STL' &&
+      item.size > 84 && /^[0-9a-f]{64}$/.test(item.sha256) &&
+      item.url === '/' + item.archiveMember));
+  }
 });

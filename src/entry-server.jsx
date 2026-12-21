@@ -19,6 +19,8 @@ const PUBLIC_PAGES = {
   '/pre_validation_book': PreValidationBookPage,
   '/visualizador3d': CadViewerPage,
   '/origo': OrigoPage,
+  '/origo/anatomia/dentes-superiores-individuais': OrigoPage,
+  '/origo/anatomia/dentes-inferiores-individuais': OrigoPage,
   '/origo/anatomia/arcada-superior-troquelizada': OrigoPage,
   '/origo/anatomia/arcada-inferior-troquelizada': OrigoPage
 };

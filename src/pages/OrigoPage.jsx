@@ -81,7 +81,7 @@ function ToolButton({active, disabled, Icon, children, onClick}) {
 
 export default function OrigoPage() {
   const { slug } = useParams();
-  const mountRef = useRef(null);
+  const [mount, setMount] = useState(null);
   const cubeRef = useRef(null);
   const engineRef = useRef(null);
   const [catalog, setCatalog] = useState(origoFallbackCatalog);
@@ -112,8 +112,8 @@ export default function OrigoPage() {
         }
         if (!cancelled) {
           const known = new Set(data.products.map(item=>item.id));
-          const pending = origoFallbackCatalog.products.filter(item=>item.assetsPending && !known.has(item.id));
-          setCatalog({...data,products:[...data.products,...pending],
+          const fallback = origoFallbackCatalog.products.filter(item=>!known.has(item.id));
+          setCatalog({...data,products:[...data.products,...fallback],
             components:{...origoFallbackCatalog.components,...data.components}});
         }
       })
@@ -143,7 +143,6 @@ export default function OrigoPage() {
   },{}));
 
   useEffect(() => {
-    const mount = mountRef.current;
     if (!product || !mount || !published || product.assetsPending) return undefined;
     let cancelled = false;
     let engine;
@@ -210,17 +209,8 @@ export default function OrigoPage() {
 
     }).catch((error) => {
       if (cancelled) return;
-      if (/dynamically imported module|Importing a module script failed|Loading chunk/i.test(error.message)) {
-        const key = 'origo-chunk-retry:' + location.pathname;
-        try {
-          if (Date.now() - Number(sessionStorage.getItem(key)||0) > 60000) {
-            sessionStorage.setItem(key,String(Date.now()));
-            location.reload();
-            return;
-          }
-        } catch {}
-        setLoadError('O visualizador não foi carregado. Atualize a página (Ctrl + F5).');
-      } else setLoadError('Não foi possível abrir a prévia 3D: ' + error.message);
+      console.error('ORIGO: falha ao carregar visualizador', error);
+      setLoadError('Não foi possível carregar o modelo.');
     })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
@@ -229,7 +219,7 @@ export default function OrigoPage() {
       engine?.dispose();
       if (engineRef.current === engine) engineRef.current = null;
     };
-  }, [product?.id, product?.visualizationUrl, published]);
+  }, [mount, product, componentRecords, published]);
 
   const findPart = (componentId) => engineRef.current?.parts.find((part) => part.name === componentId);
   const selectComponents = (ids) => {
@@ -284,6 +274,14 @@ export default function OrigoPage() {
     const records = all ? componentRecords : selected.map((id)=>catalog.components[id]).filter(Boolean);
     if (!records.length) return;
     if (downloading) return;
+    if (all && product.archiveUrl) {
+      const link = document.createElement('a');
+      link.href = product.archiveUrl;
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link); link.click(); link.remove();
+      setDownloadStatus('Download iniciado.');
+      return;
+    }
     setDownloading(true);setDownloadStatus('Preparando arquivos…');
     try {
       const {createOrigoZip,saveOrigoBlob} = await import('@/lib/origoZip.js');
@@ -416,18 +414,17 @@ export default function OrigoPage() {
         {!leftCollapsed && <div className="origo-left-inner">
           <span className="origo-sidebar-title">BIBLIOTECA</span>
           <Link to="/origo"><BookOpen size={15}/> Catálogo</Link>
-          <div className="origo-tree"><strong>Anatomia Dentária</strong><span>Arcadas dentárias</span>
-            <span>Arcadas troquelizadas</span>
+          <div className="origo-tree"><strong>Anatomia Dentária</strong>
             {products.map((item)=><Link key={item.id} className={item.id===product.id?' is-current':''}
               to={'/origo/anatomia/'+item.slug}>{item.name}</Link>)}</div>
         </div>}
       </aside>
       <main className="origo-viewer">
-        <div className="origo-viewer-heading"><div><small><Link to="/origo" style={{color:"inherit",textDecoration:"underline"}}>Biblioteca</Link> / Anatomia Dentária / Arcadas troquelizadas</small>
+        <div className="origo-viewer-heading"><div><small><Link to="/origo" style={{color:"inherit",textDecoration:"underline"}}>Biblioteca</Link> / Anatomia Dentária / {classify(product).family}</small>
           <h1>{product.name}</h1><span>{product.code} · {product.version}</span></div>
 
         </div>
-        <div className="origo-canvas" ref={mountRef}>
+        <div className="origo-canvas" ref={setMount}>
           {loading && !modelInfo && <div className="origo-overlay">{loadProgress}</div>}
           {loading && modelInfo && <div className="origo-canvas-hint" role="status">{loadProgress}</div>}
           {loadError && <div className="origo-overlay is-error" role="alert">{loadError}</div>}
