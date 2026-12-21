@@ -324,7 +324,7 @@ export default function OrigoPage() {
         'As versões originais e os metadados estão em revisão antes da disponibilização pública.'}</div>
       <Link to="/" className="origo-text-link">Voltar ao site</Link>
     </main> : !slug ? <main className="origo-catalog">
-      <div className="origo-intro"><img className="origo-home-logo" src="/assets/brand/origo-horizontal.svg?v=9f2b37156f43" alt="ORIGO 3D" width="608" height="164"/><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
+      <div className="origo-intro"><img className="origo-home-logo" src="/assets/brand/origo-horizontal.svg?v=9f2b37156f43" alt="ORIGO 3D" width="320" height="86" style={{display:"block",width:"min(320px, 78vw)",maxWidth:"100%",height:"auto",margin:"0 auto 22px",objectFit:"contain",position:"relative",left:"50%",transform:"translateX(-50%)",marginLeft:0,marginRight:0}}/><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
         <h1>O conhecimento ganha forma.</h1>
         <p>Explore geometrias odontológicas tridimensionais para ensino, pesquisa e aprendizagem.</p>
       </div>
