@@ -28,6 +28,12 @@ const catalogPreviewUrls = {
   'AN01-INFERIOR':'/origo-previews/AN01-INFERIOR.webp?v=ffb2fe33',
   'AN02-04':'/origo-previews/AN02-04.webp?v=1e22dbdb',
   'AN02-05':'/origo-previews/AN02-05.webp?v=7df9d770',
+  'AN03-01':'/origo-previews/AN03-01.webp?v=b1a7220659',
+  'AN03-02':'/origo-previews/AN03-02.webp?v=cbb87dc12d',
+  'AN03-03':'/origo-previews/AN03-03.webp?v=ea8dac3bf1',
+  'AN03-04':'/origo-previews/AN03-04.webp?v=fc2537586b',
+  'AN03-05':'/origo-previews/AN03-05.webp?v=a278136438',
+  'AN03-06':'/origo-previews/AN03-06.webp?v=19b7405d8e',
 };
 const specialtyNames = {AN:'Anatomia Dentária',PF:'Prótese Fixa',PT:'Prótese Total',PPR:'Prótese Parcial Removível',DE:'Dentística',IM:'Implantodontia',DX:'Dispositivos experimentais'};
 const specialtyOptions = [
