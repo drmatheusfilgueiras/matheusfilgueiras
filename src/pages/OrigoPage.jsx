@@ -349,6 +349,8 @@ export default function OrigoPage() {
           <div className="origo-cube"><CadViewCube cubeRef={cubeRef}
             ready={!!modelInfo} onView={(direction)=>engineRef.current?.view(direction)}
             onRotate={(direction)=>engineRef.current?.stepView(direction)}/></div>
+          <button className="origo-illuminate" onClick={()=>engineRef.current?.illuminateFromCurrentView()} disabled={!modelInfo}>
+            <Sun size={14}/> Iluminar desta vista</button>
 
         </div>
       </main>
