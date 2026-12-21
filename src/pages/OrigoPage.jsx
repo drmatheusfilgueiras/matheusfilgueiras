@@ -134,11 +134,11 @@ export default function OrigoPage() {
     const text=normalize([item.name,item.code,item.version,meta.specialty,meta.family,meta.category,...item.components].join(' '));
     return (!specialtyFilter || meta.specialty===specialtyFilter) && normalize(search).trim().split(/\s+/).every(word=>text.includes(word));
   });
+  // Catalog sections are grouped only by specialty; families and product types remain metadata for search.
   const groups = Object.values(visibleProducts.reduce((acc,item)=>{
-    const meta=classify(item);
-    const key=JSON.stringify([meta.specialty,meta.family,meta.category]);
-    if(!acc[key]) acc[key]={...meta,items:[]};
-    acc[key].items.push(item);
+    const {specialty}=classify(item);
+    if(!acc[specialty]) acc[specialty]={specialty,items:[]};
+    acc[specialty].items.push(item);
     return acc;
   },{}));
 
@@ -377,8 +377,8 @@ export default function OrigoPage() {
           onClick={()=>setSpecialtyFilter(name)}><DentalCategoryIcon type={type}/> <span>{name}</span></button>)}
       </nav>
       <div className="origo-results-heading"><h2>Explore o acervo</h2><span role="status">{visibleProducts.length} {visibleProducts.length===1?'modelo':'modelos'}</span></div>
-      {groups.map(group=><section className="origo-catalog-group" key={JSON.stringify([group.specialty,group.family,group.category])}>
-        <div className="origo-category"><h3>{group.specialty}</h3><small>{[group.family,group.category].filter((v,i,a)=>a.indexOf(v)===i&&v!==group.specialty).join(' / ')}</small></div>
+      {groups.map(group=><section className="origo-catalog-group" key={group.specialty}>
+        <div className="origo-category"><h3>{group.specialty}</h3></div>
         <div className="origo-cards">{group.items.map(item=>{
           const Card = item.assetsPending ? 'article' : Link;
           const navigation = item.assetsPending ? {} : {to:'/origo/anatomia/'+item.slug};
