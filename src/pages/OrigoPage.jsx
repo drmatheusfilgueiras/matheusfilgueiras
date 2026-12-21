@@ -68,12 +68,12 @@ export default function OrigoPage() {
       .then(async (response) => {
         if (!response.ok) throw new Error('A biblioteca ainda não está disponível no servidor.');
         const data = await response.json();
-        if (data.schemaVersion !== 1 || !Array.isArray(data.products)) {
+        if (data.schemaVersion !== 1 || !Array.isArray(data.products) || data.publicationStatus !== 'published') {
           throw new Error('Os metadados da biblioteca precisam ser revisados.');
         }
         if (!cancelled) setCatalog(data);
       })
-      .catch(() => { if (!cancelled) setCatalogError('Os arquivos 3D ainda precisam ser publicados na hospedagem.'); });
+      .catch(() => { if (!cancelled) setCatalogError(''); });
     return () => { cancelled = true; };
   }, []);
 
@@ -100,8 +100,9 @@ export default function OrigoPage() {
     setSelected([]);
     Promise.all([
       import('@/lib/cadEngine.js'),
-      import('three/addons/loaders/GLTFLoader.js'),
-    ]).then(async ([{CadEngine},{GLTFLoader}]) => {
+      import('three/addons/loaders/STLLoader.js'),
+      import('three'),
+    ]).then(async ([{CadEngine},{STLLoader},THREE]) => {
       if (cancelled) return;
       engine = new CadEngine(mount, {
         onSelect: (parts) => { if (!cancelled) setSelected(parts.map((part) => part.name)); },
@@ -119,16 +120,26 @@ export default function OrigoPage() {
       engine.setGrid(false);
       engine.setAxes(false);
       // This page intentionally never enables CAD editing or creation.
-      const gltf = await new GLTFLoader().loadAsync(product.visualizationUrl);
-      if (cancelled) return;
-      gltf.scene.traverse((node) => {
-        if (!node.isMesh) return;
-        node.material = node.material.clone();
-        node.material.roughness = 0.75;
-        node.material.metalness = 0;
-      });
-      const info = engine.addModel(gltf.scene, product.name);
-      setModelInfo(info);
+      const group = new THREE.Group();
+      const loader = new STLLoader();
+      try {
+        for (const component of componentRecords) {
+          const geometry = await loader.loadAsync(component.url);
+          if (cancelled) { geometry.dispose(); return; }
+          const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+            color: component.tooth === null ? pink : ivory, roughness: 0.75, metalness: 0
+          }));
+          mesh.name = component.id;
+          group.add(mesh);
+        }
+        const info = engine.addModel(group, product.name);
+        setModelInfo(info);
+      } finally {
+        if (!group.parent) group.traverse(node => {
+          if (node.isMesh) { node.geometry.dispose(); node.material.dispose(); }
+        });
+      }
+
     }).catch((error) => { if (!cancelled) setLoadError('Não foi possível abrir a prévia 3D: ' + error.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
@@ -410,7 +421,7 @@ export default function OrigoPage() {
           {!infoCollapsed && <div className="origo-technical">
             <p><strong>Produto:</strong> {product.name}</p>
             <p><strong>Versão:</strong> {product.version}</p>
-            <p><strong>Arquivos:</strong> STL original; GLB otimizado apenas para visualização.</p>
+            <p><strong>Arquivos:</strong> STL original, inclusive na visualização.</p>
             <p><strong>Finalidade:</strong> educacional e científica.</p>
             <p>Os modelos não constituem dispositivos clínicos validados.</p>
           </div>}
