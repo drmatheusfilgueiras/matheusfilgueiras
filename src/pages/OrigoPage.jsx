@@ -120,9 +120,9 @@ export default function OrigoPage() {
       });
       engineRef.current = engine;
       engine.setBackground('dark');
-      engine.setGrid(true);
+      engine.setGrid(false);
       engine.setProjection('orthographic');
-      engine.shadowFloor.material.opacity = 0.17;
+      engine.shadowFloor.material.visible = false;
       engine.setAxes(false);
       // This page intentionally never enables CAD editing or creation.
       const loader = new STLLoader();
@@ -263,7 +263,7 @@ export default function OrigoPage() {
         <button onClick={restore}>Restaurar conjunto</button>
       </div>
       <div className="origo-selection-summary">{selected.length ? selected.map((id)=>catalog.components[id]?.name).join(' · ') : 'Nenhum componente selecionado'}</div>
-      <div className="origo-odontogram-label">Odontograma FDI</div>
+      <div className="origo-odontogram-label">Odontograma</div>
       <div className="origo-odontogram">
         {(product.code==='AN02-04' ? upper : lower).map((tooth)=>{
           const c=byTooth.get(String(tooth));
