@@ -4,7 +4,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 
 export const SUPPORTED_CAD_EXTENSIONS = ['stl', 'obj', 'ply', 'step', 'stp'];
-export const MAX_CAD_FILE_BYTES = 80 * 1024 * 1024;
+export const MAX_CAD_FILE_BYTES = 200 * 1024 * 1024;
 
 export function cadExtension(name) {
   return String(name || '').split('.').pop().toLowerCase();
@@ -16,7 +16,7 @@ export function validateCadFile(file) {
   }
   if (file.size === 0) throw new Error('O arquivo selecionado está vazio.');
   if (file.size > MAX_CAD_FILE_BYTES) {
-    throw new Error('O arquivo excede o limite de 80 MB. Divida ou simplifique o modelo.');
+    throw new Error('O arquivo excede o limite de 200 MB. Divida ou simplifique o modelo.');
   }
   return cadExtension(file.name);
 }
