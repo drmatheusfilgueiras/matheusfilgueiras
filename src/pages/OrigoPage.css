@@ -184,3 +184,31 @@
 .origo-page .origo-card.is-pending:hover{transform:none;border-color:var(--origo-edge)}
 .origo-page .origo-card.is-pending .origo-card-body strong{color:#b8c8d7;font-weight:400}
 .origo-page .origo-card.is-pending .origo-card-awaiting{border-radius:12px}
+
+/* ORIGO catalog preview: edge-to-edge artwork follows the rounded card shape. */
+.origo-page .origo-catalog .origo-card-image{
+  position:relative;
+  padding:0;
+  border-radius:15px;
+  overflow:hidden;
+  isolation:isolate;
+  aspect-ratio:16/10;
+  background:#cad0d8;
+}
+.origo-page .origo-catalog .origo-card-image img{
+  display:block;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center center;
+  border-radius:inherit;
+}
+.origo-page .origo-catalog .origo-card-image .origo-card-awaiting{
+  position:absolute;
+  inset:0;
+}
+@media(max-width:760px){
+  .origo-page .origo-catalog .origo-card-image{border-radius:12px}
+}
