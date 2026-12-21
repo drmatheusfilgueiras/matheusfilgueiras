@@ -51,6 +51,7 @@ export default function OrigoPage() {
   const [modelInfo, setModelInfo] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadProgress, setLoadProgress] = useState('');
   const [downloadStatus, setDownloadStatus] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [opacity, setOpacity] = useState(100);
@@ -94,6 +95,8 @@ export default function OrigoPage() {
     if (!product || !mount || !published) return undefined;
     let cancelled = false;
     let engine;
+    const controller = new AbortController();
+    setLoadProgress('Preparando visualizador…');
     setLoading(true);
     setLoadError('');
     setModelInfo(null);
@@ -120,30 +123,38 @@ export default function OrigoPage() {
       engine.setGrid(false);
       engine.setAxes(false);
       // This page intentionally never enables CAD editing or creation.
-      const group = new THREE.Group();
       const loader = new STLLoader();
-      try {
-        for (const component of componentRecords) {
-          const geometry = await loader.loadAsync(component.url);
-          if (cancelled) { geometry.dispose(); return; }
-          const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-            color: component.tooth === null ? pink : ivory, roughness: 0.75, metalness: 0
-          }));
-          mesh.name = component.id;
-          group.add(mesh);
-        }
-        const info = engine.addModel(group, product.name);
+      // Show each original mesh as soon as it arrives, instead of waiting for the entire arch.
+      const ordered = [...componentRecords].sort((a,b) => Number(b.tooth === null) - Number(a.tooth === null));
+      for (let i = 0; i < ordered.length; i++) {
+        const component = ordered[i];
+        if (cancelled) return;
+        setLoadProgress('Carregando ' + component.name + ' · ' + (i+1) + '/' + ordered.length);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]);
+        const response = await fetch(component.url, {signal});
+        if (!response.ok) throw new Error(component.name + ': HTTP ' + response.status);
+        const buffer = await response.arrayBuffer();
+        if (cancelled) return;
+        const geometry = loader.parse(buffer);
+        if (cancelled) { geometry.dispose(); return; }
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+          color: component.tooth === null ? pink : ivory, roughness: 0.75, metalness: 0
+        }));
+        mesh.name = component.id;
+        const group = new THREE.Group();
+        group.add(mesh);
+        const info = engine.addModel(group, component.name, {skipFit: i !== 0});
         setModelInfo(info);
-      } finally {
-        if (!group.parent) group.traverse(node => {
-          if (node.isMesh) { node.geometry.dispose(); node.material.dispose(); }
-        });
+        // Allow the browser to paint and release temporary buffers between components.
+        await new Promise(resolve => setTimeout(resolve, 30));
       }
+      if (!cancelled) engine.fit();
 
     }).catch((error) => { if (!cancelled) setLoadError('Não foi possível abrir a prévia 3D: ' + error.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
+      controller.abort();
       engine?.dispose();
       if (engineRef.current === engine) engineRef.current = null;
     };
@@ -384,7 +395,8 @@ export default function OrigoPage() {
           <button onClick={restore}><RotateCcw size={15}/> Restaurar</button>
         </div>
         <div className="origo-canvas" ref={mountRef}>
-          {loading && <div className="origo-overlay">Carregando modelo tridimensional…</div>}
+          {loading && !modelInfo && <div className="origo-overlay">{loadProgress}</div>}
+          {loading && modelInfo && <div className="origo-canvas-hint" role="status">{loadProgress}</div>}
           {loadError && <div className="origo-overlay is-error" role="alert">{loadError}</div>}
           {!loading && !loadError && <div className="origo-canvas-hint">Arraste para girar · Shift + clique para multisseleção · Role para aproximar</div>}
           <div className="origo-cube"><CadViewCube cubeRef={cubeRef}
