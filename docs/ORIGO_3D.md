@@ -62,3 +62,36 @@ Sem o catálogo publicado, `/origo` apresenta uma mensagem institucional de **ac
 - Ampliar novas especialidades apenas quando houver produtos completos e aprovados.
 
 A infraestrutura é modular: os produtos são uma lista de IDs de componentes; o hash identifica conteúdo físico, e a compatibilidade geométrica não é presumida apenas pela numeração dentária.
+
+
+## Instalador operacional dos arquivos oficiais (adicionado posteriormente)
+
+O projeto agora contém `scripts/install_origo_assets.py`, que recebe os **três ZIP oficiais**, extrai os arquivos por streaming para uma pasta temporária, confere o SHA-256 e o número de bytes de **todos os 34 STL e dos dois GLB**, verifica a presença das imagens oficiais e cria `public/origo-assets/v1/` somente depois que tudo estiver íntegro. O instalador se recusa a sobrescrever uma versão previamente instalada, preservando o acervo científico. A pasta `public/origo-assets/` foi adicionada ao `.gitignore` para evitar o armazenamento dos modelos (mais de 850 MB descompactados) no Git.
+
+Para preparar o acervo **sem publicação** em uma máquina com acesso aos arquivos do site:
+
+```bash
+python3 scripts/install_origo_assets.py --packages /caminho/para/os-tres-ZIP --output public
+npm run build
+```
+
+O comando espera exatamente estes arquivos no diretório informado:
+
+- `ORIGO_3D_CATALOGO_E_PREVIAS.zip`
+- `ORIGO_3D_AN02-04_STL_ORIGINAIS.zip`
+- `ORIGO_3D_AN02-05_STL_ORIGINAIS.zip`
+
+Depois do build, a pasta `dist/origo-assets/v1/` deve ser publicada no mesmo domínio das páginas HTML. **Não use o Git como transporte de arquivos acima de 100 MB**; envie a árvore de assets diretamente à hospedagem estática ou ao armazenamento de objetos do domínio, preferencialmente com versões imutáveis e CDN. O catálogo não será ativado automaticamente nessa preparação.
+
+A publicação exige verificação científica e direitos de uso. Somente depois de autorização explícita, em um ambiente onde os arquivos já foram aprovados, instale o acervo com:
+
+```bash
+ORIGO_PUBLICATION_APPROVED=YES python3 scripts/install_origo_assets.py \\
+  --packages /caminho/para/os-tres-ZIP --output public \\
+  --publish --license-approved
+npm run build
+```
+
+**Observação:** esse comando não publica diretamente na hospedagem. Ele monta localmente os arquivos prontos para serem publicados pelo sistema real de deploy (a integração disponível no repositório não concede acesso aos arquivos da hospedagem). Também é necessário escolher e registrar a licença e a atribuição adequadas no catálogo antes da publicação.
+
+Se `public/origo-assets/v1/` já existir, o comando recusa sobrescrita. Use uma implantação nova, preserve o pacote anterior e altere a referência de versão apenas após uma migração controlada.
