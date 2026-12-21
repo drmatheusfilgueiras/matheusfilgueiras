@@ -7,6 +7,7 @@ import {
   SlidersHorizontal, Sun, X,
 } from 'lucide-react';
 import CadViewCube from '@/components/CadViewCube';
+import './CadViewerPage.css';
 import './OrigoPage.css';
 
 const upper = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
