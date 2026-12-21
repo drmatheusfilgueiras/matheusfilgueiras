@@ -16,8 +16,8 @@ test('ORIGO has independent catalog and shareable product routes without changin
   assert.match(prerender,/dentes-inferiores-individuais\.html/);
   assert.match(rewrites,/dentes-superiores-individuais\|dentes-inferiores-individuais/);
   assert.match(page,/ORIGO 3D/);
-  assert.match(page,/Open Repository of Interactive Geometries in Odontology/);
-  assert.match(page,/Making science tangible/);
+  assert.match(page,/<OrigoLicense\/>/);
+  assert.match(page,/creativecommons\.org\/licenses\/by\/4\.0\//);
   assert.match(page,/publicationStatus === 'published'/);
   assert.match(page,/origo-assets\/v1\/catalog.json/);
   assert.doesNotMatch(page,/setPrimitiveDrawType|setSculptMode|previewBooleanOperation|setTransformMode/);
