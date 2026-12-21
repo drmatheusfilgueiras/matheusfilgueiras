@@ -13,6 +13,8 @@ on:
       - 'src/App.jsx'
       - 'src/pages/AppleTestPage.jsx'
       - 'tests/origo.test.mjs'
+      - 'scripts/install_origo_assets.py'
+      - '.gitignore'
       - 'tests/cad-*.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -34,4 +36,8 @@ jobs:
       - run: npm run test:cad
         if: always()
       - run: npm run test:origo
+        if: always()
+      - run: python3 -m py_compile scripts/install_origo_assets.py
+        if: always()
+      - run: python3 scripts/install_origo_assets.py --help
         if: always()
