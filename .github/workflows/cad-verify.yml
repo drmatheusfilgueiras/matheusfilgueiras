@@ -5,6 +5,11 @@ on:
     paths:
       - 'src/lib/cad*.js'
       - 'src/pages/CadViewerPage.*'
+      - 'src/pages/OrigoPage.*'
+      - 'src/lib/origoZip.js'
+      - 'src/App.jsx'
+      - 'src/pages/AppleTestPage.jsx'
+      - 'tests/origo.test.mjs'
       - 'tests/cad-*.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -24,4 +29,6 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:cad
+        if: always()
+      - run: npm run test:origo
         if: always()
