@@ -338,14 +338,14 @@ export default function OrigoPage() {
   };
 
   return <div className="origo-page">
-    <Helmet><title>ORIGO 3D — Biblioteca Odontológica Digital</title>
+    <Helmet><link rel="icon" type="image/svg+xml" href="/assets/brand/origo-symbol.svg"/><title>ORIGO 3D — Biblioteca Odontológica Digital</title>
       <meta name="description" content="ORIGO 3D: biblioteca digital de geometrias odontológicas para ensino, pesquisa e aprendizagem."/>
       <link rel="canonical" href={'https://matheusfilgueiras.com' +
         (slug ? '/origo/anatomia/' + slug : '/origo')}/>
     </Helmet>
     <header className="origo-header">
       <Link to="/" className="origo-back"><ArrowLeft size={17}/> Site principal</Link>
-      <Link to="/origo" className="origo-wordmark"><span>ORIGO <b>3D</b></span><small>Making science tangible.</small></Link>
+      <Link to="/origo" className="origo-wordmark"><img src="/assets/brand/origo-symbol.svg" alt="" width="44" height="44"/><div><span>ORIGO 3D</span><small>Making science tangible.</small></div></Link>
       <Link to="/origo" className="origo-header-link"><BookOpen size={16}/> Catálogo</Link>
     </header>
     {!catalog ? <main className="origo-pending">
@@ -356,7 +356,7 @@ export default function OrigoPage() {
         'As versões originais e os metadados estão em revisão antes da disponibilização pública.'}</div>
       <Link to="/" className="origo-text-link">Voltar ao site</Link>
     </main> : !slug ? <main className="origo-catalog">
-      <div className="origo-intro"><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
+      <div className="origo-intro"><img className="origo-intro-symbol" src="/assets/brand/origo-symbol.svg" alt="Símbolo ORIGO 3D" width="104" height="104"/><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
         <h1>O conhecimento ganha forma.</h1>
         <p>O ORIGO 3D é uma biblioteca digital de modelos odontológicos tridimensionais desenvolvida para apoiar o ensino, a pesquisa e a aprendizagem em odontologia.</p>
       </div>
@@ -449,6 +449,6 @@ export default function OrigoPage() {
         </div>}
       </aside>
     </div>}
-    <footer className="origo-footer">ORIGO 3D · Open Repository of Interactive Geometries in Odontology · Making science tangible.</footer>
+    <footer className="origo-footer"><img src="/assets/brand/origo-symbol.svg" alt="" width="26" height="26"/> ORIGO 3D · Open Repository of Interactive Geometries in Odontology · Making science tangible.</footer>
   </div>;
 }
