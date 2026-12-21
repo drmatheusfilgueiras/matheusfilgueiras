@@ -7,6 +7,7 @@ import {
   SlidersHorizontal, Sun, X,
 } from 'lucide-react';
 import CadViewCube from '@/components/CadViewCube';
+import { origoFallbackCatalog } from '@/lib/origoFallback';
 import './CadViewerPage.css';
 import './OrigoPage.css';
 
@@ -39,7 +40,7 @@ export default function OrigoPage() {
   const mountRef = useRef(null);
   const cubeRef = useRef(null);
   const engineRef = useRef(null);
-  const [catalog, setCatalog] = useState(null);
+  const [catalog, setCatalog] = useState(origoFallbackCatalog);
   const [catalogError, setCatalogError] = useState('');
   const [search, setSearch] = useState('');
   const [leftCollapsed, setLeftCollapsed] = useState(false);
@@ -72,12 +73,12 @@ export default function OrigoPage() {
         }
         if (!cancelled) setCatalog(data);
       })
-      .catch((error) => { if (!cancelled) setCatalogError(error.message); });
+      .catch(() => { if (!cancelled) setCatalogError('Os arquivos 3D ainda precisam ser publicados na hospedagem.'); });
     return () => { cancelled = true; };
   }, []);
 
   const published = catalog?.publicationStatus === 'published';
-  const products = published ? catalog.products : [];
+  const products = catalog?.products || [];
   const product = products.find((item) => item.slug === slug) || null;
   const componentRecords = useMemo(() => product?.components
     .map((id) => catalog?.components?.[id]).filter(Boolean) || [], [product,catalog]);
@@ -90,7 +91,7 @@ export default function OrigoPage() {
 
   useEffect(() => {
     const mount = mountRef.current;
-    if (!product || !mount) return undefined;
+    if (!product || !mount || !published) return undefined;
     let cancelled = false;
     let engine;
     setLoading(true);
@@ -135,7 +136,7 @@ export default function OrigoPage() {
       engine?.dispose();
       if (engineRef.current === engine) engineRef.current = null;
     };
-  }, [product?.id, product?.visualizationUrl]);
+  }, [product?.id, product?.visualizationUrl, published]);
 
   const findPart = (componentId) => engineRef.current?.parts.find((part) => part.name === componentId);
   const selectComponents = (ids) => {
@@ -314,7 +315,7 @@ export default function OrigoPage() {
       <Link to="/origo" className="origo-wordmark"><span>ORIGO <b>3D</b></span><small>Making science tangible.</small></Link>
       <div className="origo-header-link"><BookOpen size={16}/> Biblioteca odontológica</div>
     </header>
-    {!published ? <main className="origo-pending">
+    {!catalog ? <main className="origo-pending">
       <span className="origo-kicker">ORIGO 3D · BIBLIOTECA CIENTÍFICA</span>
       <h1>O conhecimento ganha forma.</h1>
       <p>O acervo inicial está sendo preparado para publicação. A plataforma disponibilizará modelos tridimensionais odontológicos para ensino, pesquisa e aprendizagem.</p>
@@ -326,6 +327,7 @@ export default function OrigoPage() {
         <h1>O conhecimento ganha forma.</h1>
         <p>O ORIGO 3D é uma biblioteca digital de modelos odontológicos tridimensionais desenvolvida para apoiar o ensino, a pesquisa e a aprendizagem em odontologia.</p>
       </div>
+      {!published && <div className="origo-catalog-status" role="status">Acervo em preparação: o catálogo pode ser consultado, mas a visualização 3D e os downloads estarão disponíveis após a publicação dos arquivos oficiais.</div>}
       <div className="origo-search"><Search size={18}/><input aria-label="Pesquisar modelos" placeholder="Pesquisar modelos, elementos e códigos…"
         value={search} onChange={(e)=>setSearch(e.target.value)}/></div>
       <div className="origo-category"><button onClick={()=>setExpandedCategory(!expandedCategory)} aria-expanded={expandedCategory}>
@@ -333,14 +335,23 @@ export default function OrigoPage() {
       </button></div>
       {expandedCategory && <div className="origo-cards">
         {visibleProducts.map((item)=><Link key={item.id} to={'/origo/anatomia/'+item.slug} className="origo-card">
-          <div className="origo-card-image"><img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy"/></div>
+          <div className="origo-card-image">{published
+            ? <img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy"/>
+            : <div className="origo-card-awaiting"><Layers size={32}/><span>Prévia oficial pendente de publicação</span></div>}</div>
           <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
             <span>Arcadas troquelizadas · {item.components.length} componentes</span>
-            <strong>Visualizar modelo <ChevronRight size={16}/></strong>
+            <strong>{published ? 'Visualizar modelo' : 'Consultar ficha do produto'} <ChevronRight size={16}/></strong>
           </div></Link>)}
         {!visibleProducts.length && <p>Nenhum modelo encontrado.</p>}
       </div>}
-    </main> : !product ? <main className="origo-pending"><h1>Produto não encontrado.</h1><Link to="/origo">Voltar à biblioteca</Link></main> :
+    </main> : !product ? <main className="origo-pending"><h1>Produto não encontrado.</h1><Link to="/origo">Voltar à biblioteca</Link></main> : !published ?
+    <main className="origo-pending origo-product-awaiting">
+      <span className="origo-kicker">ANATOMIA DENTÁRIA · {product.code}</span>
+      <h1>{product.name}</h1>
+      <p>Produto oficial {product.version}, composto por 16 dentes individuais e uma base gengival.</p>
+      <div className="origo-pending-message">Os arquivos da montagem ainda não estão disponíveis nesta hospedagem. A visualização interativa e os downloads permanecerão desativados até a instalação e aprovação do acervo original.</div>
+      <Link to="/origo" className="origo-text-link">Voltar ao catálogo</Link>
+    </main> :
     <div className="origo-workspace">
       <aside className={'origo-left'+(leftCollapsed?' is-collapsed':'')}>
         <button className="origo-collapse" onClick={()=>setLeftCollapsed(!leftCollapsed)}
