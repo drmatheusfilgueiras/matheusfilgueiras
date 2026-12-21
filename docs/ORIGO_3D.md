@@ -47,8 +47,8 @@ Para disponibilizar:
 1. Extrair os **três pacotes de implantação** na raiz pública da hospedagem, preservando a estrutura `origo-assets/v1/`.
 2. Verificar que `/origo-assets/v1/catalog.json`, os dois arquivos GLB, as duas imagens PNG e os 34 STL respondem corretamente.
 3. Conferir os SHA-256 e testar o carregamento das arcadas e a seleção das 17 partes de cada produto.
-4. Verificar a **procedência, os direitos de uso, a licença aberta e os campos de citação**. Não inventar informações ainda não definidas.
-5. Somente após essa autorização alterar `publicationStatus` de `pending-review` para `published` no `catalog.json`, para liberar os cards e as páginas de produto.
+4. Registrar a procedência e manter explícitas as pendências de direitos, licença e citação, sem inventar informações.
+5. Após a verificação técnica dos arquivos, alterar `publicationStatus` de `pending-review` para `published` no `catalog.json`, para liberar os cards e as páginas de produto.
 6. Testar downloads dos arquivos individuais, ZIP selecionados e ZIP completo em navegadores desktop e móvel, incluindo limites de memória em downloads grandes.
 
 Sem o catálogo publicado, `/origo` apresenta uma mensagem institucional de **acervo em preparação** em vez de links incompletos.
@@ -83,15 +83,15 @@ O comando espera exatamente estes arquivos no diretório informado:
 
 Depois do build, a pasta `dist/origo-assets/v1/` deve ser publicada no mesmo domínio das páginas HTML. **Não use o Git como transporte de arquivos acima de 100 MB**; envie a árvore de assets diretamente à hospedagem estática ou ao armazenamento de objetos do domínio, preferencialmente com versões imutáveis e CDN. O catálogo não será ativado automaticamente nessa preparação.
 
-A publicação exige verificação científica e direitos de uso. Somente depois de autorização explícita, em um ambiente onde os arquivos já foram aprovados, instale o acervo com:
+A publicação técnica pode ser ativada após a verificação de integridade dos arquivos. A licença e a validação científica não são mais bloqueios do instalador. Instale o acervo com:
 
 ```bash
-ORIGO_PUBLICATION_APPROVED=YES python3 scripts/install_origo_assets.py \\
+python3 scripts/install_origo_assets.py \\
   --packages /caminho/para/os-tres-ZIP --output public \\
-  --publish --license-approved
+  --publish
 npm run build
 ```
 
-**Observação:** esse comando não publica diretamente na hospedagem. Ele monta localmente os arquivos prontos para serem publicados pelo sistema real de deploy (a integração disponível no repositório não concede acesso aos arquivos da hospedagem). Também é necessário escolher e registrar a licença e a atribuição adequadas no catálogo antes da publicação.
+**Observação:** esse comando não publica diretamente na hospedagem. Ele monta localmente os arquivos prontos para serem publicados pelo sistema real de deploy (a integração disponível no repositório não concede acesso aos arquivos da hospedagem). A licença e a atribuição permanecem pendentes quando não definidas; a remoção do bloqueio técnico não concede direitos de terceiros.
 
 Se `public/origo-assets/v1/` já existir, o comando recusa sobrescrita. Use uma implantação nova, preserve o pacote anterior e altere a referência de versão apenas após uma migração controlada.
