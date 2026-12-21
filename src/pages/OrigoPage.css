@@ -1,0 +1,66 @@
+.origo-page{min-height:100vh;display:flex;flex-direction:column;background:#f7f8f9;color:#22384a;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.origo-page button,.origo-page input{font:inherit}.origo-page button{cursor:pointer}.origo-page button:disabled{opacity:.4;cursor:not-allowed}
+.origo-header{height:76px;padding:0 clamp(18px,4vw,58px);display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #e2e9ed;background:#fff}
+.origo-back,.origo-header-link{display:inline-flex;gap:8px;align-items:center;color:#577083;font-size:12px;font-weight:600;text-decoration:none}
+.origo-wordmark{display:flex;flex-direction:column;text-align:center;color:#1c435d;text-decoration:none;letter-spacing:.14em}
+.origo-wordmark span{font-size:22px;font-weight:750}.origo-wordmark b{color:#437e9c}.origo-wordmark small{font-size:9px;font-weight:550;letter-spacing:.06em;color:#8a9eab}
+.origo-kicker{font-size:10px;font-weight:750;letter-spacing:.2em;color:#4b879e}
+.origo-intro{max-width:680px;margin:0 auto 32px;text-align:center}.origo-intro h1,.origo-pending h1{font-size:clamp(29px,4vw,44px);letter-spacing:-.04em;line-height:1.15;margin:11px 0 16px;color:#193e53;font-weight:650}
+.origo-intro p,.origo-pending p{font-size:14px;line-height:1.8;color:#64788a;margin:0}
+.origo-catalog{width:min(1050px,calc(100% - 40px));margin:0 auto;padding:62px 0 85px;flex:1}
+.origo-search{display:flex;gap:10px;align-items:center;padding:0 16px;height:48px;border:1px solid #dbe3e9;border-radius:12px;background:#fff;color:#7390a0;max-width:650px;margin:0 auto 32px}
+.origo-search input{flex:1;border:0;background:none;outline:0;min-width:0;color:#263e52;font-size:13px}
+.origo-category{border-bottom:1px solid #dfe7ed;margin-bottom:20px}.origo-category button{border:0;background:transparent;width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:13px 3px;color:#264459;font-size:15px;font-weight:650}
+.origo-category small{font-size:11px;font-weight:450;color:#8394a2;margin-left:12px}
+.origo-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:23px}.origo-card{border:1px solid #dfe7ed;border-radius:16px;background:#fff;overflow:hidden;text-decoration:none;color:inherit;transition:transform .2s,border-color .2s}
+.origo-card:hover{transform:translateY(-3px);border-color:#8db6ca}.origo-card-image{height:235px;background:#e9eef1;display:flex;align-items:center;justify-content:center}.origo-card-image img{width:100%;height:100%;object-fit:contain}
+.origo-card-body{padding:22px}.origo-card-body small{color:#51859e;font-size:10px;letter-spacing:.06em;font-weight:700}.origo-card h2{font-size:18px;margin:9px 0;color:#27475c;font-weight:650}
+.origo-card-body>span{display:block;font-size:12px;color:#82929c}.origo-card-body strong{display:flex;align-items:center;gap:6px;margin-top:22px;font-size:12px;color:#387f9d}
+.origo-pending{max-width:690px;margin:0 auto;padding:13vh 25px;flex:1;text-align:center}.origo-pending-message{margin:30px auto;padding:15px 18px;background:#fff;border:1px solid #e0e7ec;border-radius:12px;font-size:12px;color:#728696}
+.origo-text-link{color:#307891;font-size:12px}
+.origo-workspace{flex:1;min-height:calc(100vh - 145px);display:flex;position:relative;overflow:hidden}
+.origo-left,.origo-right{background:#fff;position:relative;overflow-y:auto;min-height:650px;max-height:calc(100vh - 105px);border-color:#e2e9ef}
+.origo-left{width:245px;flex-shrink:0;border-right:1px solid #e2e9ef}.origo-right{width:292px;flex-shrink:0;border-left:1px solid #e2e9ef}
+.origo-left.is-collapsed,.origo-right.is-collapsed{width:46px}.origo-collapse{position:sticky;top:8px;left:8px;margin:8px;border:1px solid #dae4eb;border-radius:8px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#f8fafb;color:#59849a;z-index:3}
+.origo-left-inner,.origo-right-inner{padding:11px 15px 24px}.origo-sidebar-title{display:block;color:#7990a0;font-size:10px;font-weight:750;letter-spacing:.12em;margin-bottom:19px}
+.origo-left-inner>a{display:flex;align-items:center;gap:10px;color:#55798e;text-decoration:none;font-size:12px;font-weight:600;padding:10px 0}
+.origo-tree{display:flex;flex-direction:column;border-top:1px solid #e6edf1;padding:15px 0;gap:12px}.origo-tree strong{font-size:12px;color:#2e5970}.origo-tree span{font-size:11px;color:#8297a4;padding-left:10px}.origo-tree a{font-size:11px;color:#628399;text-decoration:none;padding:10px 8px 10px 15px;border-radius:7px}
+.origo-tree a.is-current{background:#edf6fa;color:#257391;font-weight:700}
+.origo-viewer{flex:1;min-width:0;display:flex;flex-direction:column;background:#f3f5f6}
+.origo-viewer-heading{padding:15px 21px;background:#fff;border-bottom:1px solid #e2e9ef;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.origo-viewer-heading small{font-size:10px;color:#8396a5}.origo-viewer-heading h1{font-size:16px;color:#244b62;margin:4px 0}.origo-viewer-heading span{font-size:11px;color:#77929f}
+.origo-viewer-heading button{display:flex;align-items:center;gap:6px;border:1px solid #d5e5ee;background:#fff;color:#4f819b;font-size:11px;border-radius:8px;padding:9px 11px;white-space:nowrap}
+.origo-canvas{position:relative;flex:1;min-height:530px;overflow:hidden}.origo-canvas canvas{width:100%;height:100%;display:block}
+.origo-overlay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:80%;padding:13px 18px;z-index:10;border-radius:12px;border:1px solid #d1dee8;background:#ffffffed;box-shadow:0 8px 22px #384b6219;text-align:center;font-size:12px;color:#476b7f}
+.origo-overlay.is-error{color:#a03e47;border-color:#e5b6b9}
+.origo-canvas-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);padding:8px 12px;background:#ffffffb8;color:#648191;border-radius:8px;pointer-events:none;white-space:nowrap;font-size:10px;z-index:2}
+.origo-cube{position:absolute;right:16px;bottom:40px;z-index:4}.origo-illuminate{position:absolute;right:12px;bottom:7px;z-index:4;display:flex;align-items:center;gap:5px;font-size:10px;color:#4e8099;background:#ffffffce;border:1px solid #dce8f0;border-radius:7px;padding:6px 8px}
+.origo-right-inner{padding-left:12px;padding-right:12px}.origo-context{display:flex;justify-content:space-between;gap:5px;align-items:center;border:1px solid #e3ebf0;border-radius:9px;padding:10px;margin-bottom:14px}
+.origo-context strong{font-size:11px;color:#3f7087}.origo-context small{font-size:10px;color:#8795a0}
+.origo-tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:7px}
+.origo-tool-grid button{border:1px solid #dce6eb;border-radius:8px;background:#f7f9fb;min-width:0;min-height:43px;padding:7px 3px;color:#5b778b;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;font-size:10px;font-weight:650}
+.origo-tool-grid button.is-active{border-color:#81b3cb;background:#e8f4fa;color:#27768f}
+.origo-tool-panel{border:1px solid #dae8f0;background:#fff;border-radius:10px;margin:-2px 0 10px;overflow:hidden}
+.origo-tool-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e8edf1;padding:10px 11px;font-size:11px;color:#426b81}
+.origo-tool-heading button{background:none;border:0;color:#8096a2;display:flex}
+.origo-tool-content{padding:12px;display:flex;flex-direction:column;gap:12px}.origo-tool-content p,.origo-tool-content small{margin:0;font-size:10px;line-height:1.65;color:#768a99}
+.origo-tool-content button{font-size:10px;border:1px solid #dce7ed;background:#f7f9fb;color:#416f85;border-radius:7px;padding:9px 8px;font-weight:650}
+.origo-tool-content label{font-size:11px;color:#58778a;display:flex;flex-direction:column;gap:5px}.origo-tool-content label strong{font-size:10px}
+.origo-tool-content input[type=range]{width:100%;accent-color:#4a95b6}
+.origo-selection-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.origo-selection-summary{font-size:10px;background:#f4f8fa;color:#476c82;border:1px solid #e4edf1;border-radius:7px;padding:10px;overflow-wrap:anywhere}
+.origo-odontogram-label{font-size:10px;font-weight:700;color:#476c82;letter-spacing:.05em}
+.origo-odontogram{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.origo-odontogram button{font-size:10px;background:#f4f0e9;color:#6d695f;border-color:#ebe2d5;min-width:0;padding:10px 0;border-radius:5px}
+.origo-odontogram button.is-selected{background:#3b86a4;color:#fff;border-color:#3b86a4}
+.origo-odontogram button.is-hidden{opacity:.38;text-decoration:line-through}
+.origo-inline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.origo-tool-content .origo-download-single,.origo-tool-content .origo-primary-action{display:flex;align-items:center;justify-content:center;gap:6px;background:#347b99;color:#fff;border-color:#347b99}
+.origo-color-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.origo-color-row button{height:31px;padding:0;border-radius:6px}
+.origo-measure-result{font-size:17px;font-weight:750;color:#316f8e}
+.origo-technical-toggle{width:100%;margin-top:13px;display:flex;align-items:center;justify-content:space-between;padding:10px 4px;border:0;border-top:1px solid #e1e9ef;background:transparent;color:#65879a;font-size:11px;text-align:left}
+.origo-technical{font-size:10px;line-height:1.65;color:#718494;padding:8px}.origo-technical p{margin:0 0 7px}
+.origo-footer{padding:14px 20px;border-top:1px solid #e2e8ed;background:white;text-align:center;color:#94a6b2;font-size:10px;letter-spacing:.02em}
+@media(max-width:1100px){.origo-left{width:205px}.origo-right{width:270px}}
+@media(max-width:760px){.origo-header{height:66px;padding:0 14px}.origo-header-link{display:none}.origo-back{font-size:0}.origo-back svg{width:18px}.origo-catalog{padding-top:35px}.origo-cards{grid-template-columns:1fr}.origo-card-image{height:210px}.origo-workspace{flex-direction:column;overflow:visible}.origo-left,.origo-right{width:100%;max-height:none;min-height:0;border:0;border-bottom:1px solid #dfe8ee}.origo-left.is-collapsed,.origo-right.is-collapsed{width:100%;height:47px}.origo-left-inner{padding-top:3px}.origo-left .origo-tree{display:none}.origo-right-inner{max-height:380px;overflow:auto}.origo-viewer{min-height:520px}.origo-canvas{min-height:410px}.origo-viewer-heading{padding:12px}.origo-canvas-hint{display:none}.origo-intro h1{font-size:32px}}
+.origo-page button:focus-visible,.origo-page a:focus-visible{outline:2px solid #2e85ac;outline-offset:3px}
