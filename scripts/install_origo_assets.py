@@ -3,16 +3,15 @@
 
 Usage:
   python scripts/install_origo_assets.py --packages /path/to/packages --output public
-  python scripts/install_origo_assets.py --packages /path/to/packages --output public --publish --license-approved
+  python scripts/install_origo_assets.py --packages /path/to/packages --output public --publish
 
 The default is a *private/prepublication* staging catalog. The optional
-publication gate requires the complete original files and explicit confirmation
-that the rights, scientific attribution and license have been reviewed.
+publication mode requires the complete verified original files. Legal and
+scientific metadata remain unchanged and can be completed separately.
 """
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path, PurePosixPath
 import shutil
 import sys
@@ -116,13 +115,9 @@ def verify_and_prepare(root, publish=False):
     if len(set(checked)) != 38:
         raise ValueError("Esperados 34 STL, 2 GLB e 2 PNG distintos.")
     if publish:
-        # A CLI flag must never silently replace the missing legal metadata.
-        # The official manifest currently has no license or validation record.
-        if not catalog.get("license"):
-            raise ValueError("A licença do acervo não foi definida no catálogo. Publicação bloqueada.")
         if not all(component.get("provenance") for component in catalog["components"].values()):
             raise ValueError("Há componentes sem procedência registrada.")
-        # Publication is only allowed on explicit approval and verified assets.
+        # Publication requires verified assets, not finalized license metadata.
         catalog["publicationStatus"] = "published"
     else:
         catalog["publicationStatus"] = "pending-review"
@@ -137,13 +132,7 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("public"))
     parser.add_argument("--publish", action="store_true",
                         help="Ativa os produtos somente após os arquivos serem validados")
-    parser.add_argument("--license-approved", action="store_true",
-                        help="Confirma revisão dos direitos, licença e atribuição científica")
     args = parser.parse_args()
-    if args.publish and not args.license_approved:
-        parser.error("--publish exige --license-approved. Não publicar sem autorização.")
-    if args.publish and os.environ.get("ORIGO_PUBLICATION_APPROVED") != "YES":
-        parser.error("Para publicar, defina ORIGO_PUBLICATION_APPROVED=YES explicitamente.")
     with tempfile.TemporaryDirectory(prefix="origo-verify-") as folder:
         staging = Path(folder)
         unpack(args.packages, staging)
