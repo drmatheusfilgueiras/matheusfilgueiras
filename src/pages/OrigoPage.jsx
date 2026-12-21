@@ -114,7 +114,12 @@ export default function OrigoPage() {
         if (data.schemaVersion !== 1 || !Array.isArray(data.products) || data.publicationStatus !== 'published') {
           throw new Error('Os metadados da biblioteca precisam ser revisados.');
         }
-        if (!cancelled) setCatalog(data);
+        if (!cancelled) {
+          const known = new Set(data.products.map(item=>item.id));
+          const pending = origoFallbackCatalog.products.filter(item=>item.assetsPending && !known.has(item.id));
+          setCatalog({...data,products:[...data.products,...pending],
+            components:{...origoFallbackCatalog.components,...data.components}});
+        }
       })
       .catch(() => { if (!cancelled) setCatalogError(''); });
     return () => { cancelled = true; };
@@ -143,7 +148,7 @@ export default function OrigoPage() {
 
   useEffect(() => {
     const mount = mountRef.current;
-    if (!product || !mount || !published) return undefined;
+    if (!product || !mount || !published || product.assetsPending) return undefined;
     let cancelled = false;
     let engine;
     const controller = new AbortController();
@@ -346,7 +351,7 @@ export default function OrigoPage() {
     return null;
   };
 
-  return <div className={"origo-page"+(slug && product && published ? " origo-viewer-page" : "")}>
+  return <div className={"origo-page"+(slug && product && published && !product.assetsPending ? " origo-viewer-page" : "")}>
     <Helmet><link rel="icon" type="image/svg+xml" href="/assets/brand/origo-symbol.svg"/><title>ORIGO 3D — Biblioteca Odontológica Digital</title>
       <meta name="description" content="ORIGO 3D: biblioteca digital de geometrias odontológicas para ensino, pesquisa e aprendizagem."/>
       <link rel="canonical" href={'https://matheusfilgueiras.com' +
@@ -380,25 +385,34 @@ export default function OrigoPage() {
       <div className="origo-results-heading"><h2>Explore o acervo</h2><span role="status">{visibleProducts.length} {visibleProducts.length===1?'modelo':'modelos'}</span></div>
       {groups.map(group=><section className="origo-catalog-group" key={JSON.stringify([group.specialty,group.family,group.category])}>
         <div className="origo-category"><h3>{group.specialty}</h3><small>{[group.family,group.category].filter((v,i,a)=>a.indexOf(v)===i&&v!==group.specialty).join(' / ')}</small></div>
-        <div className="origo-cards">{group.items.map(item=><Link key={item.id} to={'/origo/anatomia/'+item.slug} className="origo-card">
-          <div className="origo-card-image">{published && item.previewUrl
-            ? <img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy" decoding="async" onError={e=>{e.currentTarget.hidden=true;e.currentTarget.nextElementSibling.hidden=false;}}/>
-            : null}<div className="origo-card-awaiting" hidden={Boolean(published && item.previewUrl)}><Layers size={32}/><span>Prévia oficial indisponível</span></div></div>
-          <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
-            <span>{item.components.length} componentes · STL</span>
-            <strong>{published ? 'Visualizar modelo' : 'Consultar modelo'} <ChevronRight size={16}/></strong>
-          </div></Link>)}</div>
+        <div className="origo-cards">{group.items.map(item=>{
+          const Card = item.assetsPending ? 'article' : Link;
+          const navigation = item.assetsPending ? {} : {to:'/origo/anatomia/'+item.slug};
+          return <Card key={item.id} {...navigation} className={'origo-card'+(item.assetsPending?' is-pending':'')}>
+            <div className="origo-card-image">{published && item.previewUrl
+              ? <img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy" decoding="async"
+                  onError={e=>{e.currentTarget.hidden=true;e.currentTarget.nextElementSibling.hidden=false;}}/>
+              : null}<div className="origo-card-awaiting" hidden={Boolean(published && item.previewUrl)}>
+                <Layers size={32}/><span>{item.assetsPending ? 'Miniatura em preparação' : 'Prévia oficial indisponível'}</span>
+              </div></div>
+            <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
+              <span>{item.components.length} dentes · {item.assetsPending ? 'Acervo em preparação' : 'STL'}</span>
+              <strong>{item.assetsPending ? 'Em preparação — arquivos ainda indisponíveis' : (published ? 'Visualizar modelo' : 'Consultar modelo')}
+                {!item.assetsPending && <ChevronRight size={16}/>}</strong>
+            </div>
+          </Card>;
+        })}</div>
       </section>)}
       {!visibleProducts.length && <div className="origo-empty" role="status">
         <p>{specialtyFilter && !search.trim() ? 'Modelos desta especialidade em preparação.' : 'Nenhum modelo encontrado para os filtros selecionados.'}</p>
         <button onClick={()=>{setSearch('');setSpecialtyFilter('');}}>Ver todo o acervo</button>
       </div>}
-    </main> : !product ? <main className="origo-pending"><h1>Produto não encontrado.</h1><Link to="/origo">Voltar à biblioteca</Link></main> : !published ?
+    </main> : !product ? <main className="origo-pending"><h1>Produto não encontrado.</h1><Link to="/origo">Voltar à biblioteca</Link></main> : (!published || product.assetsPending) ?
     <main className="origo-pending origo-product-awaiting">
       <span className="origo-kicker">ANATOMIA DENTÁRIA · {product.code}</span>
       <h1>{product.name}</h1>
-      <p>Produto oficial {product.version}, composto por 16 dentes individuais e uma base gengival.</p>
-      <div className="origo-pending-message">Os arquivos da montagem ainda não estão disponíveis nesta hospedagem. A visualização interativa e os downloads permanecerão desativados até a instalação e aprovação do acervo original.</div>
+      <p>Produto {product.version}, composto por {product.components.length} {product.assetsPending ? 'dentes individuais com coroa e raiz' : 'componentes odontológicos'}.</p>
+      <div className="origo-pending-message">Os arquivos originais estão em preparação para publicação. A visualização e os downloads serão disponibilizados após a instalação dos STL na hospedagem.</div>
       <Link to="/origo" className="origo-text-link">Voltar ao catálogo</Link>
     </main> :
     <div className="origo-workspace">
@@ -465,6 +479,6 @@ export default function OrigoPage() {
         </div>}
       </aside>
     </div>}
-    {!(slug && product && published) && <footer className="origo-footer"><img src="/assets/brand/origo-symbol.svg" alt="" width="26" height="26"/> ORIGO 3D · Open Repository of Interactive Geometries in Odontology · Making science tangible.</footer>}
+    {!(slug && product && published && !product.assetsPending) && <footer className="origo-footer"><img src="/assets/brand/origo-symbol.svg" alt="" width="26" height="26"/> ORIGO 3D · Open Repository of Interactive Geometries in Odontology · Making science tangible.</footer>}
   </div>;
 }
