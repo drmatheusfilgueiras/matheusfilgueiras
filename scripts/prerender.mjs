@@ -12,6 +12,8 @@ const pages = [
   ['/pre_validation_book', 'pre_validation_book.html', 'pre_validation_book.md'],
   ['/visualizador3d', 'visualizador3d.html', 'visualizador3d.md'],
   ['/origo', 'origo.html', 'origo.md'],
+  ['/origo/anatomia/dentes-superiores-individuais', 'origo/anatomia/dentes-superiores-individuais.html', 'origo-an01-superior.md'],
+  ['/origo/anatomia/dentes-inferiores-individuais', 'origo/anatomia/dentes-inferiores-individuais.html', 'origo-an01-inferior.md'],
   ['/origo/anatomia/arcada-superior-troquelizada', 'origo/anatomia/arcada-superior-troquelizada.html', 'origo-superior.md'],
   ['/origo/anatomia/arcada-inferior-troquelizada', 'origo/anatomia/arcada-inferior-troquelizada.html', 'origo-inferior.md']
 ];

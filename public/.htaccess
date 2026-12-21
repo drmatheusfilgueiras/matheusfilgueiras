@@ -15,6 +15,9 @@ ErrorDocument 404 /404.html
   <Files "index.html">
     Header always set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </index.md>; rel=\"alternate\"; type=\"text/markdown\""
   </Files>
+  <Files "catalog.json">
+    Header always set Cache-Control "no-store"
+  </Files>
   # Public Server Card: browser-based agents may inspect this metadata.
   <Files "server-card.json">
     Header always set Access-Control-Allow-Origin "*"
@@ -41,7 +44,7 @@ ErrorDocument 404 /404.html
   # Application-only tools retain the SPA entry point.
   RewriteRule ^visualizador3d/?$ visualizador3d.html [L]
   RewriteRule ^origo/?$ origo.html [L]
-  RewriteRule ^origo/anatomia/(arcada-superior-troquelizada|arcada-inferior-troquelizada)/?$ origo/anatomia/$1.html [L]
+  RewriteRule ^origo/anatomia/(arcada-superior-troquelizada|arcada-inferior-troquelizada|dentes-superiores-individuais|dentes-inferiores-individuais)/?$ origo/anatomia/$1.html [L]
   RewriteRule ^(ppr|log|chat_control|teste-apple)/?$ index.html [L]
 
   # Existing assets and API endpoints must retain their normal status and MIME.
