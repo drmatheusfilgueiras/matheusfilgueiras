@@ -952,7 +952,7 @@ export default function CadViewerPage() {
             <strong>{busy ? 'Processando modelo…' : 'Adicionar arquivos ou camadas'}</strong>
             <span>ou clique para selecionar</span>
             <div className="cad-ext-pills"><span>STL</span><span>OBJ</span><span>PLY</span><span>STEP / STP</span></div>
-            <small>STL, OBJ, PLY e STEP · Até 80 MB por arquivo</small>
+            <small>STL, OBJ, PLY e STEP · Até 200 MB por arquivo</small>
             <small>Coordenadas originais preservadas — ideal para modelos em oclusão.</small>
           </div>
           <button type="button" className="cad-demo-button" onClick={loadDemo} disabled={busyOrNotReady}>
