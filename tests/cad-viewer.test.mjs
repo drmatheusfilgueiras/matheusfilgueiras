@@ -26,6 +26,8 @@ test('accepts STL, OBJ, PLY, STEP, STP and rejects empty/oversized files', () =>
   }
   assert.throws(() => validateCadFile({ name: 'test.zip', size: 10 }), /Formato não aceito/);
   assert.throws(() => validateCadFile({ name: 'test.stl', size: 0 }), /vazio/);
+  assert.equal(MAX_CAD_FILE_BYTES, 200 * 1024 * 1024);
+  assert.equal(validateCadFile({ name: 'limite.stl', size: MAX_CAD_FILE_BYTES }), 'stl');
   assert.throws(() => validateCadFile({ name: 'test.step', size: MAX_CAD_FILE_BYTES + 1 }), /200 MB/);
 });
 
