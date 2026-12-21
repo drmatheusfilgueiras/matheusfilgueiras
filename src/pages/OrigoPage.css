@@ -109,3 +109,5 @@
 }
 @media(prefers-reduced-motion:reduce){.origo-card,.origo-card-image img,.origo-page button{transition:none}}
 @media(max-width:760px){.origo-catalog{width:calc(100% - 32px);padding-block:40px}.origo-intro{margin-bottom:28px}.origo-card-body{padding:20px}.origo-card-image{height:210px}.origo-back{font-size:0}.origo-viewer-heading h1{font-size:17px}}
+
+.origo-wordmark{flex-direction:row;align-items:center;gap:8px;text-align:left;color:#fff}.origo-wordmark img{flex-shrink:0}.origo-wordmark div{display:flex;flex-direction:column}.origo-wordmark span{font-weight:700;letter-spacing:.06em}.origo-wordmark small{color:#dce8f5}.origo-intro-symbol{display:block;margin:0 auto 16px}.origo-footer{display:flex;align-items:center;justify-content:center;gap:8px}.origo-footer img{flex-shrink:0}@media(max-width:760px){.origo-wordmark img{width:36px;height:36px}.origo-wordmark span{font-size:19px}.origo-footer{flex-wrap:wrap}}
