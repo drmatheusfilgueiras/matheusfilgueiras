@@ -9,3 +9,6 @@ tmp/
 *.log
 .DS_Store
 Thumbs.db
+
+# Large, immutable ORIGO assets are deployed to static hosting, not Git.
+public/origo-assets/
