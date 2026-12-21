@@ -128,27 +128,34 @@ export default function OrigoPage() {
       const loader = new STLLoader();
       // Show each original mesh as soon as it arrives, instead of waiting for the entire arch.
       const ordered = [...componentRecords].sort((a,b) => Number(b.tooth === null) - Number(a.tooth === null));
-      for (let i = 0; i < ordered.length; i++) {
-        const component = ordered[i];
-        if (cancelled) return;
-        setLoadProgress('Carregando ' + component.name + ' · ' + (i+1) + '/' + ordered.length);
+      // Fetch up to three original STL files concurrently, retaining deterministic assembly order.
+      const fetchOriginal = async (component) => {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]);
         const response = await fetch(component.url, {signal});
         if (!response.ok) throw new Error(component.name + ': HTTP ' + response.status);
-        const buffer = await response.arrayBuffer();
+        return response.arrayBuffer();
+      };
+      for (let start = 0; start < ordered.length; start += 3) {
         if (cancelled) return;
-        const geometry = loader.parse(buffer);
-        if (cancelled) { geometry.dispose(); return; }
-        const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-          color: ivory, roughness: 0.75, metalness: 0
-        }));
-        mesh.name = component.id;
-        const group = new THREE.Group();
-        group.add(mesh);
-        const info = engine.addModel(group, component.name, {skipFit: i !== 0});
-        setModelInfo(info);
-        // Allow the browser to paint and release temporary buffers between components.
-        await new Promise(resolve => setTimeout(resolve, 30));
+        const batch = ordered.slice(start, start + 3);
+        const buffers = await Promise.all(batch.map(fetchOriginal));
+        for (let j = 0; j < batch.length; j++) {
+          if (cancelled) return;
+          const component = batch[j];
+          const i = start + j;
+          setLoadProgress('Carregando ' + component.name + ' · ' + (i+1) + '/' + ordered.length);
+          const geometry = loader.parse(buffers[j]);
+          buffers[j] = null;
+          if (cancelled) { geometry.dispose(); return; }
+          const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+            color: ivory, roughness: 0.75, metalness: 0
+          }));
+          mesh.name = component.id;
+          const group = new THREE.Group();
+          group.add(mesh);
+          setModelInfo(engine.addModel(group, component.name, {skipFit: i !== 0}));
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
       }
       if (!cancelled) engine.fit();
 
@@ -339,7 +346,7 @@ export default function OrigoPage() {
     <header className="origo-header">
       <Link to="/" className="origo-back"><ArrowLeft size={17}/> Site principal</Link>
       <Link to="/origo" className="origo-wordmark"><span>ORIGO <b>3D</b></span><small>Making science tangible.</small></Link>
-      <div className="origo-header-link"><BookOpen size={16}/> Biblioteca odontológica</div>
+      <Link to="/origo" className="origo-header-link"><BookOpen size={16}/> Catálogo</Link>
     </header>
     {!catalog ? <main className="origo-pending">
       <span className="origo-kicker">ORIGO 3D · BIBLIOTECA CIENTÍFICA</span>
@@ -355,7 +362,7 @@ export default function OrigoPage() {
       </div>
       {!published && <div className="origo-catalog-status" role="status">Acervo em preparação: o catálogo pode ser consultado, mas a visualização 3D e os downloads estarão disponíveis após a publicação dos arquivos oficiais.</div>}
       <div className="origo-search"><Search size={18}/><input aria-label="Pesquisar modelos" placeholder="Pesquisar modelos, elementos e códigos…"
-        value={search} onChange={(e)=>setSearch(e.target.value)}/></div>
+        value={search} onChange={(e)=>{setSearch(e.target.value);setExpandedCategory(true);}}/></div>
       <div className="origo-category"><button onClick={()=>setExpandedCategory(!expandedCategory)} aria-expanded={expandedCategory}>
         <span>Anatomia Dentária <small>Arcadas dentárias / Arcadas troquelizadas</small></span><ChevronDown size={17}/>
       </button></div>
@@ -392,7 +399,7 @@ export default function OrigoPage() {
         </div>}
       </aside>
       <main className="origo-viewer">
-        <div className="origo-viewer-heading"><div><small>Biblioteca / Anatomia Dentária / Arcadas troquelizadas</small>
+        <div className="origo-viewer-heading"><div><small><Link to="/origo" style={{color:"inherit",textDecoration:"underline"}}>Biblioteca</Link> / Anatomia Dentária / Arcadas troquelizadas</small>
           <h1>{product.name}</h1><span>{product.code} · {product.version}</span></div>
           <button onClick={restore}><RotateCcw size={15}/> Restaurar</button>
         </div>
