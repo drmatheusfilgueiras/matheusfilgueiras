@@ -178,3 +178,9 @@
 .origo-page .origo-empty{border:1px solid #34475a;border-radius:18px;background:#192635;padding:30px 18px;margin-top:16px}
 .origo-page .origo-empty p{margin:0 0 12px}
 @media(max-width:760px){.origo-page .origo-specialties{justify-content:center;gap:8px}.origo-page .origo-specialties button{padding:9px 13px;font-size:12px;min-height:40px;white-space:normal;text-align:center}}
+
+/* AN01 geometry is catalogued but not hosted yet. Pending cards must not imply clickability. */
+.origo-page .origo-card.is-pending{cursor:default}
+.origo-page .origo-card.is-pending:hover{transform:none;border-color:var(--origo-edge)}
+.origo-page .origo-card.is-pending .origo-card-body strong{color:#b8c8d7;font-weight:400}
+.origo-page .origo-card.is-pending .origo-card-awaiting{border-radius:12px}
