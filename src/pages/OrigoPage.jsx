@@ -119,8 +119,10 @@ export default function OrigoPage() {
         getMeasurementUnit: () => 'mm',
       });
       engineRef.current = engine;
-      engine.setBackground('light');
-      engine.setGrid(false);
+      engine.setBackground('dark');
+      engine.setGrid(true);
+      engine.setProjection('orthographic');
+      engine.shadowFloor.material.opacity = 0.17;
       engine.setAxes(false);
       // This page intentionally never enables CAD editing or creation.
       const loader = new STLLoader();
@@ -138,7 +140,7 @@ export default function OrigoPage() {
         const geometry = loader.parse(buffer);
         if (cancelled) { geometry.dispose(); return; }
         const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-          color: component.tooth === null ? pink : ivory, roughness: 0.75, metalness: 0
+          color: ivory, roughness: 0.75, metalness: 0
         }));
         mesh.name = component.id;
         const group = new THREE.Group();
@@ -192,7 +194,7 @@ export default function OrigoPage() {
       const mats = Array.isArray(material) ? material : [material];
       mats.forEach((m) => { m.opacity=1; m.transparent=false; });
     });
-    engine.setPartsColor(engine.parts.map((part)=>part.id), '#ffffff');
+    engine.setPartsColor(engine.parts.map((part)=>part.id), ivory);
     engine.selectParts([]); engine.clearAllMeasurements();
     engine.resetSectionCuts();engine.setSectionEnabled(false);
     setSection({left:0,bottom:0});setSectionEnabled(false);
