@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Download,
   Eye, EyeOff, Focus, Layers, Menu, RotateCcw, Ruler, Scissors, Search,
-  SlidersHorizontal, Sun, X, Grid2X2, Smile, Crown, Sparkles, FlaskConical, Bone, ScanLine, Wrench,
+  SlidersHorizontal, Sun, X, Grid2X2,
 } from 'lucide-react';
 import CadViewCube from '@/components/CadViewCube';
 import { origoFallbackCatalog } from '@/lib/origoFallback';
@@ -25,14 +25,46 @@ const choices = [
 
 const specialtyNames = {AN:'Anatomia Dentária',PF:'Prótese Fixa',PT:'Prótese Total',PPR:'Prótese Parcial Removível',DE:'Dentística',IM:'Implantodontia',DX:'Dispositivos experimentais'};
 const specialtyOptions = [
-  {name:'Anatomia Dentária', Icon:Bone},
-  {name:'Dentística', Icon:Sparkles},
-  {name:'Prótese Fixa', Icon:Crown},
-  {name:'Prótese Total', Icon:Smile},
-  {name:'Prótese Parcial Removível', Icon:Wrench},
-  {name:'Implantodontia', Icon:ScanLine},
-  {name:'Dispositivos experimentais', Icon:FlaskConical},
+  {name:'Anatomia Dentária', type:'anatomy'},
+  {name:'Dentística', type:'restoration'},
+  {name:'Prótese Fixa', type:'bridge'},
+  {name:'Prótese Total', type:'denture'},
+  {name:'Prótese Parcial Removível', type:'partial'},
 ];
+
+/* Minimal odontological line icons, exclusive to the ORIGO category filters.
+   Distinct forms: tooth and roots, direct filling, fixed bridge, complete denture, removable partial clasp. */
+function DentalCategoryIcon({type}) {
+  return <svg className="origo-specialty-icon" width="22" height="22" viewBox="0 0 32 32"
+    fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"
+    aria-hidden="true" focusable="false">
+    {type === 'anatomy' && <>
+      <path d="M7.7 6.7c2.4-1.4 5.2-.9 8.3.1 3.1-1 5.9-1.5 8.3-.1 4.5 2.6 3.1 9 .8 14.4-1.1 2.8-2.5 6.1-4.3 6.1-2.3 0-2.5-7.4-4.8-7.4s-2.5 7.4-4.8 7.4c-1.8 0-3.2-3.3-4.3-6.1-2.3-5.4-3.7-11.8.8-14.4Z"/>
+      <path d="M11.6 8.6c2.4 1.2 5 1.5 8.8.2" opacity=".58"/>
+    </>}
+    {type === 'restoration' && <>
+      <path d="M8 7.8c2.4-1.3 5.1-.7 8 .1 2.9-.8 5.6-1.4 8-.1 4.2 2.2 3.2 8 .6 13.2-1.3 3-2.3 5.6-4.1 5.6-2.3 0-2.3-6.4-4.5-6.4s-2.2 6.4-4.5 6.4c-1.8 0-2.8-2.6-4.1-5.6C4.8 15.8 3.8 10 8 7.8Z"/>
+      <path d="M11.1 7.4 13 11l3-1.2 2.8 1.2 2.1-3.6M13 11l.5 3.5 2.5 1.6 2.5-1.6.3-3.5" strokeWidth="1.7"/>
+    </>}
+    {type === 'bridge' && <>
+      <path d="M3.3 10.2c0-2.5 1.9-4.5 4.6-4.5h1.9c2.7 0 4.5 2 4.5 4.5v8.4H3.3v-8.4ZM14.3 10.2c0-2.5 1.8-4.5 4.4-4.5h.8c2.6 0 4.4 2 4.4 4.5v8.4h-9.6v-8.4ZM23.9 10.2c0-2.5 1.8-4.5 4.2-4.5h.4v12.9h-4.6v-8.4Z"/>
+      <path d="M4.6 21.2h22.8M5.6 23.6h20.8M8.3 18.6v6.9M19 18.6v6.9" opacity=".85"/>
+    </>}
+    {type === 'denture' && <>
+      <path d="M3.2 15.4C4.1 7.5 8.4 4.8 16 4.8s11.9 2.7 12.8 10.6c.5 4.8-2.8 9.3-12.8 9.3S2.7 20.2 3.2 15.4Z"/>
+      <path d="M5.1 15.3c2.8 3.7 6.5 5.2 10.9 5.2s8.1-1.5 10.9-5.2" opacity=".75"/>
+      <path d="M5.3 12.2h21.4M9.5 8.1l1.2 9.1M16 7.4v11M22.5 8.1l-1.2 9.1"/>
+      <path d="M9.1 25.9c4.5 2.2 9.3 2.2 13.8 0"/>
+    </>}
+    {type === 'partial' && <>
+      <path d="M3.3 15.2C4.3 7.4 8.5 5 16 5s11.7 2.4 12.7 10.2c.5 4.5-2.8 9.3-12.7 9.3S2.8 19.7 3.3 15.2Z"/>
+      <path d="M6 13.5c2.5 3.5 6 5.3 10 5.3s7.5-1.8 10-5.3" opacity=".65"/>
+      <path d="M5 13.2h6.4V8.3M20.6 8.3v4.9H27M8.1 9.4v7.2M23.9 9.4v7.2"/>
+      <path d="M12.1 17.9c2.7-2 5.1-2 7.8 0M11.4 20.9c2.8-1 6.4-1 9.2 0" strokeWidth="1.95"/>
+      <path d="M10.2 12.8c1.7 0 2.6 1.5 2.6 3.1M21.8 12.8c-1.7 0-2.6 1.5-2.6 3.1"/>
+    </>}
+  </svg>;
+}
 const classify = (item) => {
   const prefix = String(item.code || '').match(/^[A-Z]+/)?.[0] || '';
   const specialty = item.specialty || specialtyNames[prefix] || 'Outras geometrias';
@@ -342,8 +374,8 @@ export default function OrigoPage() {
         value={search} onChange={e=>setSearch(e.target.value)}/>{search && <button type="button" aria-label="Limpar pesquisa" onClick={()=>setSearch('')}><X size={16}/></button>}</div>
       <nav className="origo-specialties" aria-label="Especialidades">
         <button type="button" aria-pressed={!specialtyFilter} onClick={()=>setSpecialtyFilter('')}><Grid2X2 size={17} aria-hidden="true"/> <span>Todo o acervo</span></button>
-        {specialtyOptions.map(({name,Icon})=><button type="button" key={name} aria-pressed={specialtyFilter===name}
-          onClick={()=>setSpecialtyFilter(name)}><Icon size={17} aria-hidden="true"/> <span>{name}</span></button>)}
+        {specialtyOptions.map(({name,type})=><button type="button" key={name} aria-pressed={specialtyFilter===name}
+          onClick={()=>setSpecialtyFilter(name)}><DentalCategoryIcon type={type}/> <span>{name}</span></button>)}
       </nav>
       <div className="origo-results-heading"><h2>Explore o acervo</h2><span role="status">{visibleProducts.length} {visibleProducts.length===1?'modelo':'modelos'}</span></div>
       {groups.map(group=><section className="origo-catalog-group" key={JSON.stringify([group.specialty,group.family,group.category])}>
