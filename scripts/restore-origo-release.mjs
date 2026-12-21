@@ -1,6 +1,7 @@
 // Restore pilot assets from a public, versioned GitHub Release.
 import { mkdtemp, rm, mkdir, stat } from 'node:fs/promises';
-import { createWriteStream } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -12,15 +13,14 @@ const tmp = await mkdtemp(join(tmpdir(), 'origo-'));
 try {
   for (const [code, start] of [['AN02-04', 1], ['AN02-05', 3]]) {
     const name = 'ORIGO_' + code + '_UPLOAD.zip';
-    const response = await fetch(root + name, { signal: AbortSignal.timeout(120000) });
-    if (response.status === 404) {
-      console.warn('ORIGO pilot release not yet available: ' + name);
-      await response.body?.cancel();
-      continue;
-    }
+    const response = await fetch(root + name, { signal: AbortSignal.timeout(600000) });
     if (!response.ok || !response.body) throw new Error(name + ': HTTP ' + response.status);
     const zip = join(tmp, name);
     await pipeline(Readable.fromWeb(response.body), createWriteStream(zip));
+    const hashes = {'AN02-04':'35a1b27692aa3512d3566da2d97bc300c4909bea67f3adf2f86a516d0bc450bb','AN02-05':'b1e36794d2e404d0ddd926700059c94ab6774ba24ca7624a277208120f5916cd'};
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(zip)) hash.update(chunk);
+    if (hash.digest('hex') !== hashes[code]) throw new Error('SHA256 mismatch: ' + name);
     const stage = join(tmp, code);
     await mkdir(stage);
     const expected = ['base.stl', 'preview.png'];
