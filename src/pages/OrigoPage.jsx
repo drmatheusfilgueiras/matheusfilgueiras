@@ -72,10 +72,6 @@ const classify = (item) => {
   return {specialty, family, category:item.category || family};
 };
 const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const fmt = (bytes) => bytes >= 1048576
-  ? (bytes / 1048576).toLocaleString('pt-BR',{maximumFractionDigits:1}) + ' MB'
-  : (bytes / 1024).toLocaleString('pt-BR',{maximumFractionDigits:0}) + ' KB';
-
 function ToolButton({active, disabled, Icon, children, onClick}) {
   return <button type="button" className={'origo-tool' + (active ? ' is-active' : '')}
     onClick={onClick} aria-expanded={active} disabled={disabled}>
@@ -291,17 +287,18 @@ export default function OrigoPage() {
     setDownloading(true);setDownloadStatus('Preparando arquivos…');
     try {
       const {createOrigoZip,saveOrigoBlob} = await import('@/lib/origoZip.js');
-      const blob = await createOrigoZip(records,(done,total) => setDownloadStatus('Conferindo arquivos: '+done+'/'+total));
+      const blob = await createOrigoZip(records,(done,total) => setDownloadStatus('Preparando download… '+done+'/'+total));
       saveOrigoBlob(blob,product.code+'-'+(all?'conjunto-completo':'selecionados')+'.zip');
-      setDownloadStatus('ZIP preparado, com os arquivos STL originais.');
+      setDownloadStatus('Download iniciado.');
     } catch(error) {
-      setDownloadStatus(error?.message || 'Não foi possível preparar o ZIP.');
+      console.error('ORIGO: falha ao preparar download',error);
+      setDownloadStatus('Não foi possível baixar os arquivos. Tente novamente.');
     } finally { setDownloading(false); }
   };
 
   const toolPanel = (id) => {
     if (id==='components') return <div className="origo-tool-content">
-      <p>Clique nos dentes no modelo ou no odontograma. Use Shift para selecionar vários.</p>
+      <p>Selecione os dentes no modelo ou no odontograma. Shift + clique para selecionar vários.</p>
       <div className="origo-selection-actions">
         <button onClick={()=>selectComponents(componentRecords.map((c)=>c.id))}>Selecionar todos</button>
         <button onClick={()=>selectComponents([])}>Limpar seleção</button>
@@ -337,15 +334,12 @@ export default function OrigoPage() {
     if (id==='views') return <div className="origo-tool-content">
       <button onClick={()=>engineRef.current?.fit()}>Enquadrar</button>
       <button onClick={()=>engineRef.current?.view('iso')}>Isométrica</button>
-      <p>Use o cubo de orientação para alternar as vistas.</p>
     </div>;
     if (id==='download') return <div className="origo-tool-content">
-      <p>Downloads em STL original, sem alteração da malha ou das coordenadas.</p>
       <button className="origo-primary-action" disabled={downloading||!selected.length}
         onClick={()=>downloadZip(false)}>Baixar componentes selecionados ({selected.length})</button>
       <button className="origo-primary-action" disabled={downloading}
         onClick={()=>downloadZip(true)}>Baixar conjunto completo ({componentRecords.length})</button>
-      <small>Conjunto original: {fmt(product.sizeBytes)}. O ZIP é montado no navegador e pode exigir memória em dispositivos móveis.</small>
       {downloadStatus && <p role="status">{downloadStatus}</p>}
     </div>;
     return null;
@@ -393,11 +387,11 @@ export default function OrigoPage() {
               ? <img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy" decoding="async"
                   onError={e=>{e.currentTarget.hidden=true;e.currentTarget.nextElementSibling.hidden=false;}}/>
               : null}<div className="origo-card-awaiting" hidden={Boolean(published && item.previewUrl)}>
-                <Layers size={32}/><span>{item.assetsPending ? 'Miniatura em preparação' : 'Prévia oficial indisponível'}</span>
+                <Layers size={32}/><span>{item.assetsPending ? 'Prévia em breve' : 'Prévia indisponível'}</span>
               </div></div>
             <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
-              <span>{item.components.length} {item.assetsPending ? 'dentes · Acervo em preparação' : 'componentes · STL'}</span>
-              <strong>{item.assetsPending ? 'Em preparação — arquivos ainda indisponíveis' : (published ? 'Visualizar modelo' : 'Consultar modelo')}
+              <span>{item.components.length} {item.assetsPending ? 'dentes' : 'componentes'}</span>
+              <strong>{item.assetsPending ? 'Em breve' : (published ? 'Visualizar modelo' : 'Consultar modelo')}
                 {!item.assetsPending && <ChevronRight size={16}/>}</strong>
             </div>
           </Card>;
@@ -412,7 +406,7 @@ export default function OrigoPage() {
       <span className="origo-kicker">ANATOMIA DENTÁRIA · {product.code}</span>
       <h1>{product.name}</h1>
       <p>Produto {product.version}, composto por {product.components.length} {product.assetsPending ? 'dentes individuais com coroa e raiz' : 'componentes odontológicos'}.</p>
-      <div className="origo-pending-message">Os arquivos originais estão em preparação para publicação. A visualização e os downloads serão disponibilizados após a instalação dos STL na hospedagem.</div>
+      <div className="origo-pending-message">Este conjunto estará disponível em breve.</div>
       <Link to="/origo" className="origo-text-link">Voltar ao catálogo</Link>
     </main> :
     <div className="origo-workspace">
@@ -452,7 +446,7 @@ export default function OrigoPage() {
           {rightCollapsed?<ChevronLeft size={19}/>:<ChevronRight size={19}/>}</button>
         {!rightCollapsed && <div className="origo-right-inner">
           <span className="origo-sidebar-title">PROPRIEDADES</span>
-          <div className="origo-context"><strong>{product.code}</strong><small>{product.components.length} componentes · {product.version}</small></div>
+          
 
           {Array.from({length:Math.ceil(choices.length/2)},(_,index)=>choices.slice(index*2,index*2+2)).map((pair,index)=>
             <React.Fragment key={index}>
@@ -472,8 +466,6 @@ export default function OrigoPage() {
           {!infoCollapsed && <div className="origo-technical">
             <p><strong>Produto:</strong> {product.name}</p>
             <p><strong>Versão:</strong> {product.version}</p>
-            <p><strong>Arquivos:</strong> STL original, inclusive na visualização.</p>
-            <p><strong>Finalidade:</strong> educacional e científica.</p>
             <p>Os modelos não constituem dispositivos clínicos validados.</p>
           </div>}
         </div>}
