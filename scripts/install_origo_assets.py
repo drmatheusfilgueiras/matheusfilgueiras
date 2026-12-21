@@ -96,6 +96,9 @@ def verify_and_prepare(root, publish=False):
         preview = root / product["previewUrl"].lstrip("/")
         if not preview.is_file():
             raise FileNotFoundError("Imagem oficial ausente: " + str(preview))
+        preview_sha, preview_size = digest(preview)
+        if (preview_sha != product.get("previewSha256") or preview_size != product.get("previewBytes"):
+            raise ValueError("Imagem oficial não confere: " + product["code"])
         checked.extend((str(path.relative_to(root)), str(preview.relative_to(root))))
         for component_id in ids:
             component = catalog["components"].get(component_id)
