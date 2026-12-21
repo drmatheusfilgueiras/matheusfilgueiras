@@ -18,13 +18,14 @@ test('ORIGO has independent catalog and shareable product routes without changin
   assert.doesNotMatch(page,/setPrimitiveDrawType|setSculptMode|previewBooleanOperation|setTransformMode/);
 });
 
-test('ORIGO uses direct selection, FDI odontogram, inline contextual tools and preview GLB', async () => {
+test('ORIGO uses direct selection, FDI odontogram, inline contextual tools and original STL', async () => {
   const page=await source('src/pages/OrigoPage.jsx');
   assert.match(page,/\[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28\]/);
   assert.match(page,/\[48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38\]/);
   assert.match(page,/engine\.selectParts/);
   assert.match(page,/event\.shiftKey \|\| multiMobile/);
-  assert.match(page,/new GLTFLoader\(\)\.loadAsync/);
+  assert.match(page,/new STLLoader\(\)/);
+  assert.match(page,/loader\.loadAsync\(component\.url\)/);
   assert.match(page,/pair\.some\(\(\[id\]\)=>id===activeTool\)/);
   assert.match(page,/selected\.map\(\(id\)=>catalog\.components\[id\]\)/);
   assert.match(page,/item\.previewUrl/);
@@ -47,7 +48,7 @@ test('On-demand ZIP holds original content verbatim with independent central dir
   assert.equal(view.getUint16(bytes.length-22+10,true),2);
 });
 
-test('missing hosted asset catalog falls back to truthful, accessible index', async () => {
+test('missing hosted catalog uses the two pilot arches', async () => {
   const page = await source('src/pages/OrigoPage.jsx');
   const fallback = await source('src/lib/origoFallback.js');
   assert.match(page, /useState\(origoFallbackCatalog\)/);
@@ -55,8 +56,8 @@ test('missing hosted asset catalog falls back to truthful, accessible index', as
   assert.match(page, /!published && <div className="origo-catalog-status"/);
   assert.match(page, /Prévia oficial pendente de publicação/);
   assert.match(page, /!product \? [\s\S]*? !published \?/);
-  assert.match(fallback, /publicationStatus: 'pending-assets'/);
+  assert.match(fallback, /publicationStatus: 'published'/);
   assert.match(fallback, /392875428/);
   assert.match(fallback, /460683328/);
-  assert.doesNotMatch(fallback, /publicationStatus: 'published'/);
+  assert.match(fallback, /metadataOnly: false/);
 });
