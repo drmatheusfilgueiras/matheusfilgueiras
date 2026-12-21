@@ -283,7 +283,7 @@ export default function OrigoPage() {
     </Helmet>
     <header className="origo-header">
       <Link to="/" className="origo-back"><ArrowLeft size={17}/> Site principal</Link>
-      <Link to="/origo" className="origo-wordmark"><img src="/assets/brand/origo-symbol.svg" alt="" width="44" height="44"/><div><span>ORIGO 3D</span><small>Making science tangible.</small></div></Link>
+      <Link to="/origo" className="origo-wordmark" aria-label="ORIGO 3D — Catálogo"><img className="origo-horizontal-logo" src="/assets/brand/origo-horizontal.svg" alt="ORIGO 3D" width="880" height="180"/></Link>
       <Link to="/origo" className="origo-header-link"><BookOpen size={16}/> Catálogo</Link>
     </header>
     {!catalog ? <main className="origo-pending">
