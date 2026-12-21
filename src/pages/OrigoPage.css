@@ -1,4 +1,4 @@
-.origo-page{min-height:100vh;display:flex;flex-direction:column;background:#121d2b;color:#f0f4f8;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.origo-page{min-height:100vh;display:flex;flex-direction:column;background:#121d2b;color:#f0f4f8;font-family:"Sofia Pro","Sofia Sans","Inter","Helvetica Neue",Arial,sans-serif}
 .origo-page button,.origo-page input{font:inherit}.origo-page button{cursor:pointer}.origo-page button:disabled{opacity:.4;cursor:not-allowed}
 .origo-header{height:76px;padding:0 clamp(18px,4vw,58px);display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #34475a;background:#192635}
 .origo-back,.origo-header-link{display:inline-flex;gap:8px;align-items:center;color:#b8c8d7;font-size:12px;font-weight:600;text-decoration:none}
@@ -79,3 +79,33 @@
 .origo-page .origo-color-row button{border-color:#8295a7}
 .origo-page .origo-canvas-hint,.origo-page .origo-illuminate{background:#192635e8}
 .origo-page a:focus-visible,.origo-page button:focus-visible,.origo-page input:focus-visible{outline:2px solid #9ed0e6;outline-offset:3px}
+
+/* Editorial typography and spacing shared with the main portfolio. */
+.origo-page{font-family:"Sofia Pro","Sofia Sans","Inter","Helvetica Neue",Arial,sans-serif;font-feature-settings:"kern" 1}
+.origo-header{position:sticky;top:0;z-index:20;background:#121d2be8;backdrop-filter:blur(12px);padding-inline:clamp(20px,5vw,80px)}
+.origo-wordmark{letter-spacing:.1em}.origo-wordmark span{font-weight:500}.origo-wordmark small{font-family:"Playfair Display",serif;font-style:italic;font-weight:400;font-size:11px;letter-spacing:0}
+.origo-back,.origo-header-link{font-weight:400;font-size:13px}
+.origo-catalog{width:min(1160px,calc(100% - 48px));padding-block:clamp(56px,8vw,110px)}
+.origo-intro{max-width:760px;margin-bottom:44px}
+.origo-intro h1,.origo-pending h1{font-size:clamp(36px,5.4vw,64px);font-weight:300;letter-spacing:-.045em;line-height:1.08}
+.origo-intro p,.origo-pending p{font-size:16px;line-height:1.7;font-weight:300}
+.origo-kicker,.origo-sidebar-title{font-weight:500;letter-spacing:.25em}
+.origo-search,.origo-card,.origo-tool-panel,.origo-context{border-radius:4px}
+.origo-cards{gap:28px}.origo-card-image{height:clamp(210px,25vw,300px);overflow:hidden}
+.origo-card-body{padding:26px}.origo-card h2{font-size:24px;font-weight:400;letter-spacing:-.025em}
+.origo-card-body small,.origo-card-body strong{font-weight:500}.origo-card-body>span{font-size:14px}
+.origo-category button{font-weight:500;font-size:17px}
+.origo-viewer-heading h1{font-weight:400;font-size:20px;letter-spacing:-.025em}
+.origo-tool-grid button,.origo-tool-content button{font-weight:500;font-size:12px;border-radius:4px}
+.origo-tool-content p,.origo-tool-content small,.origo-technical{font-size:12px;line-height:1.6}
+.origo-tool-content label,.origo-tree a,.origo-tree span{font-size:12px}
+.origo-odontogram button{font-size:11px;padding:9px 0}
+.origo-footer{font-size:12px;font-weight:300;padding-block:20px}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+.origo-card{transition:transform 320ms cubic-bezier(.22,1,.36,1),border-color 260ms ease}
+.origo-card-image img{transition:transform 650ms cubic-bezier(.22,1,.36,1)}
+.origo-card:hover .origo-card-image img{transform:scale(1.014)}
+.origo-page button{transition:background-color 220ms ease,border-color 220ms ease}
+}
+@media(prefers-reduced-motion:reduce){.origo-card,.origo-card-image img,.origo-page button{transition:none}}
+@media(max-width:760px){.origo-catalog{width:calc(100% - 32px);padding-block:40px}.origo-intro{margin-bottom:28px}.origo-card-body{padding:20px}.origo-card-image{height:210px}.origo-back{font-size:0}.origo-viewer-heading h1{font-size:17px}}
