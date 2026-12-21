@@ -292,7 +292,7 @@ export default function OrigoPage() {
     return null;
   };
 
-  return <div className="origo-page">
+  return <div className={"origo-page"+(slug && product && published ? " origo-viewer-page" : "")}>
     <Helmet><link rel="icon" type="image/svg+xml" href="/assets/brand/origo-symbol.svg"/><title>ORIGO 3D — Biblioteca Odontológica Digital</title>
       <meta name="description" content="ORIGO 3D: biblioteca digital de geometrias odontológicas para ensino, pesquisa e aprendizagem."/>
       <link rel="canonical" href={'https://matheusfilgueiras.com' +
@@ -407,6 +407,6 @@ export default function OrigoPage() {
         </div>}
       </aside>
     </div>}
-    <footer className="origo-footer"><img src="/assets/brand/origo-symbol.svg" alt="" width="26" height="26"/> ORIGO 3D · Open Repository of Interactive Geometries in Odontology · Making science tangible.</footer>
+    {!(slug && product && published) && <footer className="origo-footer"><img src="/assets/brand/origo-symbol.svg" alt="" width="26" height="26"/> ORIGO 3D · Open Repository of Interactive Geometries in Odontology · Making science tangible.</footer>}
   </div>;
 }
