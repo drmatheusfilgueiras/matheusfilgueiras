@@ -16,12 +16,11 @@ const lower = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
 const ivory = '#e8dfcd';
 const pink = '#dca8ae';
 const choices = [
-  ['components','Componentes',Layers],
-  ['appearance','Aparência',SlidersHorizontal],
-  ['measure','Medir',Ruler],
-  ['section','Recorte',Scissors],
-  ['explode','Vista explodida',Layers],
-  ['download','Downloads',Download],
+  ['components','Seleção',Layers],
+  ['visibility','Visibilidade',Eye],
+  ['views','Vistas',Focus],
+  ['restore','Restaurar',RotateCcw],
+  ['download','Download',Download],
 ];
 
 const fmt = (bytes) => bytes >= 1048576
@@ -54,13 +53,7 @@ export default function OrigoPage() {
   const [loadProgress, setLoadProgress] = useState('');
   const [downloadStatus, setDownloadStatus] = useState('');
   const [downloading, setDownloading] = useState(false);
-  const [opacity, setOpacity] = useState(100);
-  const [exploded, setExploded] = useState(0);
-  const [measureMode, setMeasureMode] = useState(false);
-  const [sectionEnabled, setSectionEnabled] = useState(false);
-  const [section, setSection] = useState({left:0,bottom:0});
   const [multiMobile, setMultiMobile] = useState(false);
-  const [measurement, setMeasurement] = useState('');
   const [infoCollapsed, setInfoCollapsed] = useState(true);
 
   useEffect(() => {
@@ -112,9 +105,6 @@ export default function OrigoPage() {
         onTransformChange: (info) => { if (!cancelled) setModelInfo(info); },
         onOrientation: (matrix) => {
           if (!cancelled && cubeRef.current) cubeRef.current.style.transform = matrix;
-        },
-        onMeasure: (value) => {
-          if (!cancelled && value?.value != null) setMeasurement(value.value.toLocaleString('pt-BR',{maximumFractionDigits:2}) + ' mm');
         },
         getMeasurementUnit: () => 'mm',
       });
@@ -192,7 +182,7 @@ export default function OrigoPage() {
   const restore = () => {
     const engine = engineRef.current;
     if (!engine || !product) return;
-    engine.setExplode(0);setExploded(0);
+    engine.setExplode(0);
     componentRecords.forEach((c) => {
       const part = findPart(c.id);
       if (!part) return;
@@ -204,36 +194,12 @@ export default function OrigoPage() {
     engine.setPartsColor(engine.parts.map((part)=>part.id), ivory);
     engine.selectParts([]); engine.clearAllMeasurements();
     engine.resetSectionCuts();engine.setSectionEnabled(false);
-    setSection({left:0,bottom:0});setSectionEnabled(false);
-    setOpacity(100);setMeasurement('');setMeasureMode(false);
     engine.setMeasure(false);
     setModelInfo(engine.modelInfo());
   };
   const changeTool = (id) => {
-    const next = activeTool===id ? null : id;
-    setActiveTool(next);
-    const measuring = next==='measure';
-    setMeasureMode(measuring);
-    engineRef.current?.setMeasure(measuring);
-    if (next==='section' && !sectionEnabled) {
-      engineRef.current?.setSectionEnabled(true);
-      setSectionEnabled(true);
-    }
-  };
-  const setSelectedColor = (color) => {
-    const engine = engineRef.current;
-    if (!selected.length || !engine) return;
-    engine.setPartsColor(selected.map((id)=>findPart(id)?.id).filter(Boolean),color);
-    setModelInfo(engine.modelInfo());
-  };
-  const setSelectedOpacity = (value) => {
-    setOpacity(value);
-    selected.forEach((id) => {
-      const part = findPart(id);
-      if (!part) return;
-      const mats = Array.isArray(part.object.material) ? part.object.material : [part.object.material];
-      mats.forEach((mat) => { mat.transparent=value<100;mat.opacity=value/100;mat.depthWrite=value===100; });
-    });
+    if (id === 'restore') { restore(); engineRef.current?.view('iso'); engineRef.current?.fit(); return; }
+    setActiveTool(activeTool===id ? null : id);
   };
   const downloadOne = (component) => {
     if (!component) return;
@@ -263,11 +229,7 @@ export default function OrigoPage() {
       <div className="origo-selection-actions">
         <button onClick={()=>selectComponents(componentRecords.map((c)=>c.id))}>Selecionar todos</button>
         <button onClick={()=>selectComponents([])}>Limpar seleção</button>
-        <button onClick={()=>setVisible(selected,false)} disabled={!selected.length}>Ocultar</button>
-        <button onClick={()=>setVisible(selected,true)} disabled={!selected.length}>Exibir</button>
-        <button onClick={()=>setVisible(componentRecords.filter((c)=>!selected.includes(c.id)).map((c)=>c.id),false)}
-          disabled={!selected.length}>Isolar</button>
-        <button onClick={restore}>Restaurar conjunto</button>
+
       </div>
       <div className="origo-selection-summary">{selected.length ? selected.map((id)=>catalog.components[id]?.name).join(' · ') : 'Nenhum componente selecionado'}</div>
       <div className="origo-odontogram-label">Odontograma</div>
@@ -290,40 +252,16 @@ export default function OrigoPage() {
         <Download size={15}/> Baixar STL selecionado
       </button>}
     </div>;
-    if (id==='appearance') return <div className="origo-tool-content">
-      <p>As alterações de aparência não modificam os arquivos originais.</p>
-      <div className="origo-color-row">
-        {[ivory,pink,'#dcecf1','#a0c6c9','#bdbdbd'].map((color)=><button key={color} type="button" aria-label={'Cor '+color}
-          style={{backgroundColor:color}} onClick={()=>setSelectedColor(color)} disabled={!selected.length}/>)}
-      </div>
-      <label>Transparência da seleção <strong>{100-opacity}%</strong></label>
-      <input type="range" min="15" max="100" value={opacity}
-        onChange={(event)=>setSelectedOpacity(Number(event.target.value))} disabled={!selected.length}/>
-      <button onClick={restore}>Restaurar aparência e montagem</button>
+    if (id==='visibility') return <div className="origo-tool-content">
+      <button onClick={()=>setVisible(selected,false)} disabled={!selected.length}>Ocultar seleção</button>
+      <button onClick={()=>setVisible(selected,true)} disabled={!selected.length}>Exibir seleção</button>
+      <button onClick={()=>{setVisible(selected,true);setVisible(componentRecords.filter(c=>!selected.includes(c.id)).map(c=>c.id),false);}} disabled={!selected.length}>Isolar seleção</button>
+      <button onClick={()=>setVisible(componentRecords.map(c=>c.id),true)}>Exibir todos</button>
     </div>;
-    if (id==='measure') return <div className="origo-tool-content">
-      <p>Clique em dois pontos sobre a superfície para medir a distância entre eles.</p>
-      {measurement && <div className="origo-measure-result">{measurement}</div>}
-      <button onClick={()=>{engineRef.current?.clearAllMeasurements();setMeasurement('');}}>Limpar medições</button>
-    </div>;
-    if (id==='section') return <div className="origo-tool-content">
-      <p>Corte visual reversível: a orientação é preservada ao movimentar a câmera.</p>
-      {[['left','Recorte lateral'],['bottom','Recorte inferior']].map(([key,label])=>
-        <label key={key}>{label} <strong>{section[key]}%</strong>
-          <input type="range" min="0" max="100" value={section[key]}
-            onChange={(event)=>{const value=Number(event.target.value);
-              engineRef.current?.setSectionCut(key,value);setSection((old)=>({...old,[key]:value}));}}/>
-        </label>)}
-      <button onClick={()=>{engineRef.current?.resetSectionCuts();setSection({left:0,bottom:0});}}>Restaurar corte</button>
-      <button onClick={()=>{engineRef.current?.setSectionEnabled(!sectionEnabled);setSectionEnabled(!sectionEnabled);}}>
-        {sectionEnabled?'Desativar recorte':'Ativar recorte'}</button>
-    </div>;
-    if (id==='explode') return <div className="origo-tool-content">
-      <p>Separe visualmente os componentes sem modificar os STL originais.</p>
-      <label>Separação <strong>{exploded}%</strong>
-        <input type="range" min="0" max="100" value={exploded}
-          onChange={(event)=>{const value=Number(event.target.value);engineRef.current?.setExplode(value);setExploded(value);}}/>
-      </label><button onClick={()=>{engineRef.current?.setExplode(0);setExploded(0);}}>Restaurar montagem</button>
+    if (id==='views') return <div className="origo-tool-content">
+      <button onClick={()=>engineRef.current?.fit()}>Enquadrar</button>
+      <button onClick={()=>engineRef.current?.view('iso')}>Isométrica</button>
+      <p>Use o cubo de orientação para alternar as vistas.</p>
     </div>;
     if (id==='download') return <div className="origo-tool-content">
       <p>Downloads em STL original, sem alteração da malha ou das coordenadas.</p>
@@ -401,7 +339,7 @@ export default function OrigoPage() {
       <main className="origo-viewer">
         <div className="origo-viewer-heading"><div><small><Link to="/origo" style={{color:"inherit",textDecoration:"underline"}}>Biblioteca</Link> / Anatomia Dentária / Arcadas troquelizadas</small>
           <h1>{product.name}</h1><span>{product.code} · {product.version}</span></div>
-          <button onClick={restore}><RotateCcw size={15}/> Restaurar</button>
+
         </div>
         <div className="origo-canvas" ref={mountRef}>
           {loading && !modelInfo && <div className="origo-overlay">{loadProgress}</div>}
@@ -411,8 +349,7 @@ export default function OrigoPage() {
           <div className="origo-cube"><CadViewCube cubeRef={cubeRef}
             ready={!!modelInfo} onView={(direction)=>engineRef.current?.view(direction)}
             onRotate={(direction)=>engineRef.current?.stepView(direction)}/></div>
-          <button className="origo-illuminate" onClick={()=>engineRef.current?.illuminateFromCurrentView()} disabled={!modelInfo}>
-            <Sun size={14}/> Iluminar desta vista</button>
+
         </div>
       </main>
       <aside className={'origo-right'+(rightCollapsed?' is-collapsed':'')}>
@@ -422,8 +359,7 @@ export default function OrigoPage() {
         {!rightCollapsed && <div className="origo-right-inner">
           <span className="origo-sidebar-title">PROPRIEDADES</span>
           <div className="origo-context"><strong>{product.code}</strong><small>{product.components.length} componentes · {product.version}</small></div>
-          <div className="origo-tool-grid"><button onClick={()=>engineRef.current?.fit()}><Focus size={16}/> Enquadrar</button>
-            <button onClick={()=>engineRef.current?.view('iso')}><RotateCcw size={16}/> Isométrica</button></div>
+
           {Array.from({length:Math.ceil(choices.length/2)},(_,index)=>choices.slice(index*2,index*2+2)).map((pair,index)=>
             <React.Fragment key={index}>
               <div className="origo-tool-grid">
