@@ -46,3 +46,17 @@ test('On-demand ZIP holds original content verbatim with independent central dir
   assert.equal(view.getUint32(bytes.length-22,true),0x06054b50);
   assert.equal(view.getUint16(bytes.length-22+10,true),2);
 });
+
+test('missing hosted asset catalog falls back to truthful, accessible index', async () => {
+  const page = await source('src/pages/OrigoPage.jsx');
+  const fallback = await source('src/lib/origoFallback.js');
+  assert.match(page, /useState\(origoFallbackCatalog\)/);
+  assert.match(page, /const products = catalog\?\.products \|\| \[\]/);
+  assert.match(page, /!published && <div className="origo-catalog-status"/);
+  assert.match(page, /Prévia oficial pendente de publicação/);
+  assert.match(page, /!product \? [\s\S]*? !published \?/);
+  assert.match(fallback, /publicationStatus: 'pending-assets'/);
+  assert.match(fallback, /392875428/);
+  assert.match(fallback, /460683328/);
+  assert.doesNotMatch(fallback, /publicationStatus: 'published'/);
+});
