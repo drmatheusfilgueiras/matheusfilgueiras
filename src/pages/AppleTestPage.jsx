@@ -14,6 +14,7 @@ const SEDACAO_URL = 'https://www.instagram.com/p/DbT4X1lhsaw/';
 const navLinks = [
   ['Sobre', '#sobre-apple'],
   ['Projetos', '#projetos-apple'],
+  ['ORIGO 3D', '/origo'],
   ['Interesses', '#interesses-apple'],
   ['Atendimento', '#atendimento-apple'],
   ['Histórias', '#historias-apple'],
