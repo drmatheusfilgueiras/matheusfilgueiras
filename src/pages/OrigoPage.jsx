@@ -78,6 +78,18 @@ const classify = (item) => {
   return {specialty, family, category:item.category || family};
 };
 const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function OrigoLicense({compact = false}) {
+  return <div className={'origo-license'+(compact ? ' is-compact' : '')}>
+    <span><a href="https://matheusfilgueiras.com/origo">Origo 3D</a> © 2026 by{' '}
+      <a href="https://matheusfilgueiras.com">Matheus Filgueiras</a> is licensed under{' '}
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span>
+    <span className="origo-license-icons" aria-hidden="true">
+      <img src="https://mirrors.creativecommons.org/presskit/icons/cc.svg" alt=""/>
+      <img src="https://mirrors.creativecommons.org/presskit/icons/by.svg" alt=""/>
+    </span>
+  </div>;
+}
+
 function ToolButton({active, disabled, Icon, children, onClick}) {
   return <button type="button" className={'origo-tool' + (active ? ' is-active' : '')}
     onClick={onClick} aria-expanded={active} disabled={disabled}>
@@ -106,6 +118,7 @@ export default function OrigoPage() {
   const [downloading, setDownloading] = useState(false);
   const [multiMobile, setMultiMobile] = useState(false);
   const [infoCollapsed, setInfoCollapsed] = useState(true);
+  const [expandedCategory, setExpandedCategory] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,6 +143,17 @@ export default function OrigoPage() {
   const published = catalog?.publicationStatus === 'published';
   const products = catalog?.products || [];
   const product = products.find((item) => item.slug === slug) || null;
+  const activeCategory = product ? classify(product).specialty : null;
+  const viewerCategories = Object.values(products.reduce((acc,item) => {
+    const category = classify(item).specialty;
+    if (!acc[category]) acc[category] = {name:category,items:[]};
+    acc[category].items.push(item);
+    return acc;
+  }, {}));
+  useEffect(() => {
+    if (activeCategory) setExpandedCategory(activeCategory);
+  }, [activeCategory]);
+
   const componentRecords = useMemo(() => product?.components
     .map((id) => catalog?.components?.[id]).filter(Boolean) || [], [product,catalog]);
   const byTooth = useMemo(() => new Map(componentRecords.map((component) =>
@@ -421,9 +445,22 @@ export default function OrigoPage() {
         {!leftCollapsed && <div className="origo-left-inner">
           <span className="origo-sidebar-title">BIBLIOTECA</span>
           <Link to="/origo"><BookOpen size={15}/> Catálogo</Link>
-          <div className="origo-tree"><strong>Anatomia Dentária</strong>
-            {products.map((item)=><Link key={item.id} className={item.id===product.id?' is-current':''}
-              to={'/origo/anatomia/'+item.slug}>{item.name}</Link>)}</div>
+          <nav className="origo-tree" aria-label="Modelos por especialidade">
+            {viewerCategories.map(category => {
+              const isOpen = expandedCategory === category.name;
+              return <div className="origo-tree-category" key={category.name}>
+                <button type="button" className={'origo-tree-category-toggle'+(isOpen?' is-open':'')}
+                  onClick={()=>setExpandedCategory(isOpen ? null : category.name)}
+                  aria-expanded={isOpen}>
+                  <span>{category.name}</span><ChevronDown size={15} aria-hidden="true"/>
+                </button>
+                {isOpen && <div className="origo-tree-products">
+                  {category.items.map(item=><Link key={item.id} className={item.id===product.id?' is-current':''}
+                    to={'/origo/anatomia/'+item.slug}>{item.name}</Link>)}
+                </div>}
+              </div>;
+            })}
+          </nav>
         </div>}
       </aside>
       <main className="origo-viewer">
@@ -472,9 +509,10 @@ export default function OrigoPage() {
             <p><strong>Versão:</strong> {product.version}</p>
             <p>Os modelos não constituem dispositivos clínicos validados.</p>
           </div>}
+          <OrigoLicense compact/>
         </div>}
       </aside>
     </div>}
-    {!(slug && product && published && !product.assetsPending) && <footer className="origo-footer"><img src="/assets/brand/origo-symbol.svg" alt="" width="26" height="26"/> ORIGO 3D · Open Repository of Interactive Geometries in Odontology · Making science tangible.</footer>}
+    {!(slug && product && published && !product.assetsPending) && <footer className="origo-footer"><OrigoLicense/></footer>}
   </div>;
 }
