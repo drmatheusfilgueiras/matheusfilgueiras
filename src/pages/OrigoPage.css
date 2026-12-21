@@ -159,3 +159,7 @@
 .origo-page .origo-footer{background:#121d2b;border-color:var(--origo-edge);font-size:11px}
 @media(max-width:760px){.origo-page .origo-catalog{width:calc(100% - 32px);padding-block:32px 48px}.origo-page .origo-intro{margin-bottom:22px}.origo-page .origo-specialties{margin-bottom:24px}.origo-page .origo-card{border-radius:18px;padding:6px}.origo-page .origo-card-image{border-radius:12px}.origo-page .origo-card-body{padding:16px}.origo-page .origo-back{font-size:0;padding:8px}.origo-page .origo-card h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.origo-page .origo-card:hover{transform:none}.origo-page .origo-card:hover img{transform:none}.origo-page .origo-back,.origo-page .origo-header-link{transition:none}}
+
+/* Viewer fills the viewport; only side panels scroll when necessary. */
+@media(min-width:761px){.origo-page.origo-viewer-page{height:100vh;height:100dvh;min-height:0;overflow:hidden}.origo-viewer-page .origo-header{flex-shrink:0}.origo-viewer-page .origo-workspace{flex:1;min-height:0;overflow:hidden}.origo-viewer-page .origo-left,.origo-viewer-page .origo-right{min-height:0;max-height:none;height:100%;overflow-y:auto;overscroll-behavior:contain}.origo-viewer-page .origo-viewer{min-height:0}.origo-viewer-page .origo-viewer-heading{flex-shrink:0}.origo-viewer-page .origo-canvas{min-height:0}}
+@media(max-width:760px){.origo-viewer-page .origo-right-inner{max-height:none;overflow:visible}.origo-viewer-page .origo-right,.origo-viewer-page .origo-left{overflow:visible}}
