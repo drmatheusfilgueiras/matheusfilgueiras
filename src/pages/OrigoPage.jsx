@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Download,
   Eye, EyeOff, Focus, Layers, Menu, RotateCcw, Ruler, Scissors, Search,
-  SlidersHorizontal, Sun, X,
+  SlidersHorizontal, Sun, X, Grid2X2, Smile, Crown, Sparkles, FlaskConical, Bone, ScanLine, Wrench,
 } from 'lucide-react';
 import CadViewCube from '@/components/CadViewCube';
 import { origoFallbackCatalog } from '@/lib/origoFallback';
@@ -24,6 +24,15 @@ const choices = [
 ];
 
 const specialtyNames = {AN:'Anatomia Dentária',PF:'Prótese Fixa',PT:'Prótese Total',PPR:'Prótese Parcial Removível',DE:'Dentística',IM:'Implantodontia',DX:'Dispositivos experimentais'};
+const specialtyOptions = [
+  {name:'Anatomia Dentária', Icon:Bone},
+  {name:'Dentística', Icon:Sparkles},
+  {name:'Prótese Fixa', Icon:Crown},
+  {name:'Prótese Total', Icon:Smile},
+  {name:'Prótese Parcial Removível', Icon:Wrench},
+  {name:'Implantodontia', Icon:ScanLine},
+  {name:'Dispositivos experimentais', Icon:FlaskConical},
+];
 const classify = (item) => {
   const prefix = String(item.code || '').match(/^[A-Z]+/)?.[0] || '';
   const specialty = item.specialty || specialtyNames[prefix] || 'Outras geometrias';
@@ -86,7 +95,7 @@ export default function OrigoPage() {
     .map((id) => catalog?.components?.[id]).filter(Boolean) || [], [product,catalog]);
   const byTooth = useMemo(() => new Map(componentRecords.map((component) =>
     [component.tooth === null ? 'base' : String(component.tooth), component])), [componentRecords]);
-  const specialties = [...new Set(products.map(item=>classify(item).specialty))];
+  
   const visibleProducts = products.filter(item => {
     const meta=classify(item);
     const text=normalize([item.name,item.code,item.version,meta.specialty,meta.family,meta.category,...item.components].join(' '));
@@ -332,8 +341,9 @@ export default function OrigoPage() {
       <div className="origo-search"><Search size={18}/><input aria-label="Pesquisar modelos" placeholder="Pesquisar modelos, elementos e códigos…"
         value={search} onChange={e=>setSearch(e.target.value)}/>{search && <button type="button" aria-label="Limpar pesquisa" onClick={()=>setSearch('')}><X size={16}/></button>}</div>
       <nav className="origo-specialties" aria-label="Especialidades">
-        <button type="button" aria-pressed={!specialtyFilter} onClick={()=>setSpecialtyFilter('')}>Todo o acervo <small>{products.length}</small></button>
-        {specialties.map(name=><button type="button" key={name} aria-pressed={specialtyFilter===name} onClick={()=>setSpecialtyFilter(name)}>{name} <small>{products.filter(item=>classify(item).specialty===name).length}</small></button>)}
+        <button type="button" aria-pressed={!specialtyFilter} onClick={()=>setSpecialtyFilter('')}><Grid2X2 size={17} aria-hidden="true"/> <span>Todo o acervo</span></button>
+        {specialtyOptions.map(({name,Icon})=><button type="button" key={name} aria-pressed={specialtyFilter===name}
+          onClick={()=>setSpecialtyFilter(name)}><Icon size={17} aria-hidden="true"/> <span>{name}</span></button>)}
       </nav>
       <div className="origo-results-heading"><h2>Explore o acervo</h2><span role="status">{visibleProducts.length} {visibleProducts.length===1?'modelo':'modelos'}</span></div>
       {groups.map(group=><section className="origo-catalog-group" key={JSON.stringify([group.specialty,group.family,group.category])}>
@@ -347,7 +357,10 @@ export default function OrigoPage() {
             <strong>{published ? 'Visualizar modelo' : 'Consultar modelo'} <ChevronRight size={16}/></strong>
           </div></Link>)}</div>
       </section>)}
-      {!visibleProducts.length && <p className="origo-empty">Nenhum modelo encontrado. <button onClick={()=>{setSearch('');setSpecialtyFilter('');}}>Limpar filtros</button></p>}
+      {!visibleProducts.length && <div className="origo-empty" role="status">
+        <p>{specialtyFilter && !search.trim() ? 'Modelos desta especialidade em preparação.' : 'Nenhum modelo encontrado para os filtros selecionados.'}</p>
+        <button onClick={()=>{setSearch('');setSpecialtyFilter('');}}>Ver todo o acervo</button>
+      </div>}
     </main> : !product ? <main className="origo-pending"><h1>Produto não encontrado.</h1><Link to="/origo">Voltar à biblioteca</Link></main> : !published ?
     <main className="origo-pending origo-product-awaiting">
       <span className="origo-kicker">ANATOMIA DENTÁRIA · {product.code}</span>
