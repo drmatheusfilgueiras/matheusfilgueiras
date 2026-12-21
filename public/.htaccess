@@ -40,6 +40,8 @@ ErrorDocument 404 /404.html
 
   # Application-only tools retain the SPA entry point.
   RewriteRule ^visualizador3d/?$ visualizador3d.html [L]
+  RewriteRule ^origo/?$ origo.html [L]
+  RewriteRule ^origo/anatomia/(arcada-superior-troquelizada|arcada-inferior-troquelizada)/?$ origo/anatomia/$1.html [L]
   RewriteRule ^(ppr|log|chat_control|teste-apple)/?$ index.html [L]
 
   # Existing assets and API endpoints must retain their normal status and MIME.
