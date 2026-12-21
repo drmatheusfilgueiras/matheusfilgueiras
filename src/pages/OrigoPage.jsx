@@ -311,11 +311,11 @@ export default function OrigoPage() {
       <link rel="canonical" href={'https://matheusfilgueiras.com' +
         (slug ? '/origo/anatomia/' + slug : '/origo')}/>
     </Helmet>
-    <header className="origo-header">
+    {slug && <header className="origo-header">
       <Link to="/" className="origo-back"><ArrowLeft size={17}/> Site principal</Link>
       <Link to="/origo" className="origo-wordmark" aria-label="ORIGO 3D — Catálogo"><img className="origo-horizontal-logo" src="/assets/brand/origo-horizontal.svg?v=9f2b37156f43" alt="ORIGO 3D" width="240" height="49" style={{width:"min(240px, 42vw)",height:"auto",maxHeight:49,maxWidth:"100%",objectFit:"contain",display:"block",flexShrink:1}}/></Link>
       <Link to="/origo" className="origo-header-link"><BookOpen size={16}/> Catálogo</Link>
-    </header>
+    </header>}
     {!catalog ? <main className="origo-pending">
       <span className="origo-kicker">ORIGO 3D · BIBLIOTECA CIENTÍFICA</span>
       <h1>O conhecimento ganha forma.</h1>
@@ -324,7 +324,7 @@ export default function OrigoPage() {
         'As versões originais e os metadados estão em revisão antes da disponibilização pública.'}</div>
       <Link to="/" className="origo-text-link">Voltar ao site</Link>
     </main> : !slug ? <main className="origo-catalog">
-      <div className="origo-intro"><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
+      <div className="origo-intro"><img className="origo-home-logo" src="/assets/brand/origo-horizontal.svg?v=9f2b37156f43" alt="ORIGO 3D" width="608" height="164"/><span className="origo-kicker">BIBLIOTECA CIENTÍFICA DIGITAL</span>
         <h1>O conhecimento ganha forma.</h1>
         <p>Explore geometrias odontológicas tridimensionais para ensino, pesquisa e aprendizagem.</p>
       </div>
