@@ -25,7 +25,9 @@ test('ORIGO uses direct selection, FDI odontogram, inline contextual tools and o
   assert.match(page,/engine\.selectParts/);
   assert.match(page,/event\.shiftKey \|\| multiMobile/);
   assert.match(page,/new STLLoader\(\)/);
-  assert.match(page,/loader\.loadAsync\(component\.url\)/);
+  assert.match(page,/fetch\(component\.url, \{signal\}\)/);
+  assert.match(page,/loader\.parse\(buffer\)/);
+  assert.match(page,/setLoadProgress/);
   assert.match(page,/pair\.some\(\(\[id\]\)=>id===activeTool\)/);
   assert.match(page,/selected\.map\(\(id\)=>catalog\.components\[id\]\)/);
   assert.match(page,/item\.previewUrl/);
