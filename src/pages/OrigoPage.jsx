@@ -23,6 +23,12 @@ const choices = [
   ['download','Download',Download],
 ];
 
+const catalogPreviewUrls = {
+  'AN01-SUPERIOR':'/origo-previews/AN01-SUPERIOR.webp',
+  'AN01-INFERIOR':'/origo-previews/AN01-INFERIOR.webp',
+  'AN02-04':'/origo-previews/AN02-04.webp',
+  'AN02-05':'/origo-previews/AN02-05.webp',
+};
 const specialtyNames = {AN:'Anatomia Dentária',PF:'Prótese Fixa',PT:'Prótese Total',PPR:'Prótese Parcial Removível',DE:'Dentística',IM:'Implantodontia',DX:'Dispositivos experimentais'};
 const specialtyOptions = [
   {name:'Anatomia Dentária', type:'anatomy'},
@@ -378,13 +384,14 @@ export default function OrigoPage() {
       {groups.map(group=><section className="origo-catalog-group" key={group.specialty}>
         <div className="origo-category"><h3>{group.specialty}</h3></div>
         <div className="origo-cards">{group.items.map(item=>{
+          const previewUrl = catalogPreviewUrls[item.code] || item.previewUrl;
           const Card = item.assetsPending ? 'article' : Link;
           const navigation = item.assetsPending ? {} : {to:'/origo/anatomia/'+item.slug};
           return <Card key={item.id} {...navigation} className={'origo-card'+(item.assetsPending?' is-pending':'')}>
-            <div className="origo-card-image">{published && item.previewUrl
-              ? <img src={item.previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy" decoding="async"
+            <div className="origo-card-image">{previewUrl
+              ? <img src={previewUrl} alt={'Prévia oficial: '+item.name} loading="lazy" decoding="async"
                   onError={e=>{e.currentTarget.hidden=true;e.currentTarget.nextElementSibling.hidden=false;}}/>
-              : null}<div className="origo-card-awaiting" hidden={Boolean(published && item.previewUrl)}>
+              : null}<div className="origo-card-awaiting" hidden={Boolean(previewUrl)}>
                 <Layers size={32}/><span>{item.assetsPending ? 'Prévia em breve' : 'Prévia indisponível'}</span>
               </div></div>
             <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
