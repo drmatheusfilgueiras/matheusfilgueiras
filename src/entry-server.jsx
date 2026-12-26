@@ -22,7 +22,12 @@ const PUBLIC_PAGES = {
   '/origo/anatomia/dentes-superiores-individuais': OrigoPage,
   '/origo/anatomia/dentes-inferiores-individuais': OrigoPage,
   '/origo/anatomia/arcada-superior-troquelizada': OrigoPage,
-  '/origo/anatomia/arcada-inferior-troquelizada': OrigoPage
+  '/origo/anatomia/arcada-inferior-troquelizada': OrigoPage,
+  ...Object.fromEntries([
+    'segmento-anterior-superior-troquelizado','segmento-anterior-inferior-troquelizado',
+    'segmento-posterior-superior-direito-troquelizado','segmento-posterior-superior-esquerdo-troquelizado',
+    'segmento-posterior-inferior-esquerdo-troquelizado','segmento-posterior-inferior-direito-troquelizado',
+  ].map(slug => ['/origo/anatomia/' + slug, OrigoPage]))
 };
 
 export function renderPage(pathname) {

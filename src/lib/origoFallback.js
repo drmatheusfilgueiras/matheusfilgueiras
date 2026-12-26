@@ -1,3 +1,5 @@
+import { origoPlannedProducts } from './origoPlannedProducts.js';
+
 // Initial pilot: original STL files hosted separately from the application.
 const entries = [
   { code: 'AN02-04', version: 'V13', name: 'Arcada superior troquelizada',
@@ -59,7 +61,7 @@ export const origoFallbackCatalog = {
     components: [...teeth.map((tooth) => entry.code.toLowerCase() + '-' + tooth), entry.code.toLowerCase() + '-base'],
     previewUrl: '/origo-assets/v1/' + entry.code + '/preview.png',
     visualizationUrl: '/origo-assets/v1/visualization/' + entry.code + '-' + entry.version + '.glb',
-  })),...an01Products,...an03Products],
+  })),...an01Products,...an03Products,...origoPlannedProducts],
   components: {...Object.fromEntries(entries.flatMap(entry => [...entry.teeth, null].map(tooth => {
     const suffix = tooth === null ? 'base' : String(tooth);
     const id = entry.code.toLowerCase() + '-' + suffix;
