@@ -15,7 +15,11 @@ const pages = [
   ['/origo/anatomia/dentes-superiores-individuais', 'origo/anatomia/dentes-superiores-individuais.html', 'origo-an01-superior.md'],
   ['/origo/anatomia/dentes-inferiores-individuais', 'origo/anatomia/dentes-inferiores-individuais.html', 'origo-an01-inferior.md'],
   ['/origo/anatomia/arcada-superior-troquelizada', 'origo/anatomia/arcada-superior-troquelizada.html', 'origo-superior.md'],
-  ['/origo/anatomia/arcada-inferior-troquelizada', 'origo/anatomia/arcada-inferior-troquelizada.html', 'origo-inferior.md']
+  ['/origo/anatomia/arcada-inferior-troquelizada', 'origo/anatomia/arcada-inferior-troquelizada.html', 'origo-inferior.md'],
+  ...['segmento-anterior-superior-troquelizado','segmento-anterior-inferior-troquelizado',
+    'segmento-posterior-superior-direito-troquelizado','segmento-posterior-superior-esquerdo-troquelizado',
+    'segmento-posterior-inferior-esquerdo-troquelizado','segmento-posterior-inferior-direito-troquelizado']
+    .map((slug, index) => [`/origo/anatomia/${slug}`, `origo/anatomia/${slug}.html`, `origo-an03-0${index + 1}.md`])
 ];
 
 const baseTemplate = await readFile('dist/index.html', 'utf8');

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createOrigoZip } from '../src/lib/origoZip.js';
+import { origoFallbackCatalog } from '../src/lib/origoFallback.js';
 const source = (path) => readFile(new URL('../' + path, import.meta.url),'utf8');
 
 test('ORIGO has independent catalog and shareable product routes without changing viewer', async () => {
@@ -85,4 +86,26 @@ test('AN01 manifest identifies 32 distinct original STL assets and both FDI arch
       item.size > 84 && /^[0-9a-f]{64}$/.test(item.sha256) &&
       item.url === '/' + item.archiveMember));
   }
+});
+
+test('ORIGO lists 42 products in five collections and verifies the six AN03 archives', async () => {
+  const products = origoFallbackCatalog.products;
+  assert.equal(products.length, 42);
+  assert.equal(new Set(products.map(item => item.code)).size, 42);
+  assert.deepEqual(Object.fromEntries(['Anatomia Dentária','Prótese Fixa','Restaurações Indiretas',
+    'Prótese Parcial Removível','Dentística'].map(specialty =>
+    [specialty, products.filter(item => (item.specialty || 'Anatomia Dentária') === specialty).length])),
+  {'Anatomia Dentária':10,'Prótese Fixa':9,'Restaurações Indiretas':11,
+    'Prótese Parcial Removível':6,'Dentística':6});
+  assert.ok(products.filter(item => !item.code.startsWith('AN')).every(item =>
+    item.assetsPending && item.previewUrl === null));
+  const manifest = JSON.parse(await source('data/AN03_ORIGO_manifest.json'));
+  assert.equal(Object.keys(manifest.collections).length, 6);
+  assert.equal(Object.keys(manifest.components).length, 42);
+  for (const code of Object.keys(manifest.collections)) {
+    assert.equal(products.find(item => item.code === code).components.length, 7);
+    assert.equal(Object.values(manifest.components).filter(item => item.archive === manifest.collections[code].name).length, 7);
+  }
+  const page = await source('src/pages/OrigoPage.jsx');
+  assert.match(page, /\{item\.components\.length\} componentes/);
 });

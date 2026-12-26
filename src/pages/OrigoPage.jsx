@@ -35,13 +35,14 @@ const catalogPreviewUrls = {
   'AN03-05':'/origo-previews/AN03-05.webp?v=a278136438',
   'AN03-06':'/origo-previews/AN03-06.webp?v=19b7405d8e',
 };
-const specialtyNames = {AN:'Anatomia Dentária',PF:'Prótese Fixa',PT:'Prótese Total',PPR:'Prótese Parcial Removível',DE:'Dentística',IM:'Implantodontia',DX:'Dispositivos experimentais'};
+const specialtyNames = {AN:'Anatomia Dentária',PF:'Prótese Fixa',RI:'Restaurações Indiretas',PT:'Prótese Total',PPR:'Prótese Parcial Removível',DE:'Dentística',IM:'Implantodontia',DX:'Dispositivos experimentais'};
 const specialtyOptions = [
   {name:'Anatomia Dentária', type:'anatomy'},
-  {name:'Dentística', type:'restoration'},
   {name:'Prótese Fixa', type:'bridge'},
-  {name:'Prótese Total', type:'denture'},
+  {name:'Restaurações Indiretas', type:'restoration'},
   {name:'Prótese Parcial Removível', type:'partial'},
+  {name:'Dentística', type:'restoration'},
+  {name:'Prótese Total', type:'denture'},
 ];
 
 /* Minimal odontological line icons, exclusive to the ORIGO category filters.
@@ -169,6 +170,10 @@ export default function OrigoPage() {
     const meta=classify(item);
     const text=normalize([item.name,item.code,item.version,meta.specialty,meta.family,meta.category,...item.components].join(' '));
     return (!specialtyFilter || meta.specialty===specialtyFilter) && normalize(search).trim().split(/\s+/).every(word=>text.includes(word));
+  }).sort((a,b) => {
+    const group = specialtyOptions.findIndex(option=>option.name===classify(a).specialty)
+      - specialtyOptions.findIndex(option=>option.name===classify(b).specialty);
+    return group || Number(a.code.match(/\d+/)?.[0] || 0) - Number(b.code.match(/\d+/)?.[0] || 0);
   });
   // Catalog sections are grouped only by specialty; families and product types remain metadata for search.
   const groups = Object.values(visibleProducts.reduce((acc,item)=>{
@@ -425,7 +430,7 @@ export default function OrigoPage() {
                 <Layers size={32}/><span>{item.assetsPending ? 'Prévia em breve' : 'Prévia indisponível'}</span>
               </div></div>
             <div className="origo-card-body"><small>{item.code} · {item.version}</small><h2>{item.name}</h2>
-              <span>{item.components.length} {item.assetsPending ? 'dentes' : 'componentes'}</span>
+              <span>{item.components.length} componentes</span>
               <strong>{item.assetsPending ? 'Em breve' : (published ? 'Visualizar modelo' : 'Consultar modelo')}
                 {!item.assetsPending && <ChevronRight size={16}/>}</strong>
             </div>
@@ -438,9 +443,9 @@ export default function OrigoPage() {
       </div>}
     </main> : !product ? <main className="origo-pending"><h1>Produto não encontrado.</h1><Link to="/origo">Voltar à biblioteca</Link></main> : (!published || product.assetsPending) ?
     <main className="origo-pending origo-product-awaiting">
-      <span className="origo-kicker">ANATOMIA DENTÁRIA · {product.code}</span>
+      <span className="origo-kicker">{classify(product).specialty.toUpperCase()} · {product.code}</span>
       <h1>{product.name}</h1>
-      <p>Produto {product.version}, composto por {product.components.length} {product.assetsPending ? 'dentes individuais com coroa e raiz' : 'componentes odontológicos'}.</p>
+      <p>Produto {product.version}, composto por {product.components.length} componentes.</p>
       <div className="origo-pending-message">Este conjunto estará disponível em breve.</div>
       <Link to="/origo" className="origo-text-link">Voltar ao catálogo</Link>
     </main> :
