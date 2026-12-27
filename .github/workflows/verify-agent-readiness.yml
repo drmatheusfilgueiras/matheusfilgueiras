@@ -38,5 +38,6 @@ jobs:
           php -l public/api/chat-auth.php
           php -l public/api/chat-flow-config.php
           php -l public/api/chat-conversations.php
+          php -l public/api/google.php
       - name: Test server-side chat authorization
         run: php tests/chat-auth-security.test.php
