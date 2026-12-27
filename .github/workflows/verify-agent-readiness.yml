@@ -39,5 +39,8 @@ jobs:
           php -l public/api/chat-flow-config.php
           php -l public/api/chat-conversations.php
           php -l public/api/google.php
+          php -l public/api/_nexus-storage.php
+      - name: Test private NEXUS storage
+        run: php tests/nexus-storage.test.php
       - name: Test server-side chat authorization
         run: php tests/chat-auth-security.test.php

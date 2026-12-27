@@ -48,7 +48,7 @@ ErrorDocument 404 /404.html
   RewriteRule ^origo/anatomia/(segmento-anterior-(superior|inferior)-troquelizado|segmento-posterior-(superior|inferior)-(direito|esquerdo)-troquelizado)/?$ origo/anatomia/$1.html [L]
   RewriteRule ^(ppr|log|chat_control|teste-apple)/?$ index.html [L]
   RewriteRule ^nexus/?$ nexus/index.html [L]
-  RewriteRule ^api/google/(start|callback|status|calendar/events|drive/files|drive/backup|disconnect)/?$ api/google.php?route=$1 [L,QSA]
+  RewriteRule ^api/google/(start|callback|status|calendar/events|drive/files|drive/backup|nexus/data|nexus/file|disconnect)/?$ api/google.php?route=$1 [L,QSA]
 
   # Existing assets and API endpoints must retain their normal status and MIME.
   RewriteCond %{REQUEST_FILENAME} -f [OR]

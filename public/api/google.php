@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-// Google OAuth for NEXUS. Secrets and tokens never leave the PHP session.
+// Google OAuth for NEXUS. Refresh tokens and NEXUS data are encrypted outside public_html.
 const NEXUS_GOOGLE_REDIRECT = 'https://matheusfilgueiras.com/api/google/callback';
-const NEXUS_GOOGLE_SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.file';
+const NEXUS_GOOGLE_SCOPES = 'openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.file';
 
 header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
@@ -41,10 +41,14 @@ function nx_session(): void {
     session_start();
 }
 
-function nx_post_guard(): void {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') nx_reply(405, ['error' => 'Método não permitido.']);
+function nx_origin_guard(): void {
     $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
     if ($origin !== 'https://matheusfilgueiras.com') nx_reply(403, ['error' => 'Origem não autorizada.']);
+}
+
+function nx_post_guard(): void {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') nx_reply(405, ['error' => 'Método não permitido.']);
+    nx_origin_guard();
     if (($_SERVER['CONTENT_TYPE'] ?? '') !== 'application/json') nx_reply(415, ['error' => 'Envie JSON.']);
 }
 
@@ -73,9 +77,11 @@ function nx_http(string $url, string $method = 'GET', ?string $body = null, arra
 
 function nx_token(): string {
     $token = $_SESSION['google_token'] ?? null;
-    if (!is_array($token)) nx_reply(401, ['error' => 'Conecte sua conta Google.']);
+    nx_subject();
+    if (!is_array($token)) $token = [];
     if (($token['expires_at'] ?? 0) > time() + 60 && !empty($token['access_token'])) return (string) $token['access_token'];
-    $refresh = (string) ($token['refresh_token'] ?? '');
+    $account = nx_read_private('account');
+    $refresh = (string) ($account['refresh_token'] ?? '');
     if ($refresh === '') nx_reply(401, ['error' => 'Sessão expirada. Conecte novamente.']);
     [$id, $secret] = nx_config();
     [$status, $data] = nx_http('https://oauth2.googleapis.com/token', 'POST', http_build_query([
@@ -96,12 +102,15 @@ function nx_redirect(string $result): never {
     exit;
 }
 
+require_once __DIR__ . '/_nexus-storage.php';
+
 $route = (string) ($_GET['route'] ?? '');
 [$clientId, $clientSecret] = nx_config();
 if ($route === 'status') {
     nx_session();
     nx_reply(200, ['configured' => $clientId !== '' && $clientSecret !== '',
-        'connected' => isset($_SESSION['google_token'])]);
+        'connected' => isset($_SESSION['google_sub']), 'email' => $_SESSION['google_email'] ?? null,
+        'account_id' => isset($_SESSION['google_sub']) ? hash('sha256', (string) $_SESSION['google_sub']) : null]);
 }
 if ($clientId === '' || $clientSecret === '') nx_reply(503, ['error' => 'Credenciais Google ainda não configuradas no servidor.']);
 
@@ -138,9 +147,16 @@ if ($route === 'callback') {
         'redirect_uri' => NEXUS_GOOGLE_REDIRECT, 'grant_type' => 'authorization_code',
         'code' => $code, 'code_verifier' => $verifier]), ['Content-Type: application/x-www-form-urlencoded']);
     if ($status !== 200 || empty($data['access_token'])) nx_redirect('token_error');
+    [$identityStatus, $identity] = nx_http('https://openidconnect.googleapis.com/v1/userinfo', 'GET', null,
+        ['Authorization: Bearer ' . $data['access_token']]);
+    if ($identityStatus !== 200 || empty($identity['sub']) || ($identity['email_verified'] ?? false) !== true) nx_redirect('identity_error');
     session_regenerate_id(true);
+    $_SESSION['google_sub'] = (string) $identity['sub'];
+    $_SESSION['google_email'] = (string) ($identity['email'] ?? '');
+    $previous = nx_read_private('account');
+    $refresh = (string) ($data['refresh_token'] ?? $previous['refresh_token'] ?? '');
+    nx_write_private('account', ['email' => $_SESSION['google_email'], 'refresh_token' => $refresh]);
     $_SESSION['google_token'] = ['access_token' => $data['access_token'],
-        'refresh_token' => $data['refresh_token'] ?? '',
         'expires_at' => time() + (int) ($data['expires_in'] ?? 3600)];
     nx_redirect('connected');
 }
@@ -148,10 +164,63 @@ if ($route === 'callback') {
 nx_session();
 if ($route === 'disconnect') {
     nx_post_guard();
-    $refresh = (string) ($_SESSION['google_token']['refresh_token'] ?? '');
+    $account = nx_read_private('account');
+    $refresh = (string) ($account['refresh_token'] ?? '');
     if ($refresh !== '') nx_http('https://oauth2.googleapis.com/revoke', 'POST', http_build_query(['token' => $refresh]), ['Content-Type: application/x-www-form-urlencoded']);
-    unset($_SESSION['google_token']);
+    nx_write_private('account', ['email' => $account['email'] ?? '', 'refresh_token' => '']);
+    unset($_SESSION['google_token'], $_SESSION['google_sub'], $_SESSION['google_email']);
     nx_reply(200, ['connected' => false]);
+}
+if ($route === 'nexus/data') {
+    nx_subject();
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') nx_reply(200, ['keys' => nx_data_get()]);
+    nx_post_guard();
+    $body = nx_body(12000000);
+    if (!is_array($body['changes'] ?? null)) nx_reply(400, ['error' => 'Alterações inválidas.']);
+    nx_data_put($body['changes']);
+    nx_reply(200, ['saved' => true]);
+}
+if ($route === 'nexus/file') {
+    nx_subject();
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    if ($method === 'POST') {
+        nx_origin_guard();
+        $upload = $_FILES['file'] ?? null;
+        if (!is_array($upload) || ($upload['error'] ?? 1) !== UPLOAD_ERR_OK || ($upload['size'] ?? 0) > 25000000) nx_reply(400, ['error' => 'Arquivo inválido ou acima de 25 MB.']);
+        $name = substr(basename((string) ($upload['name'] ?? 'arquivo')), 0, 180);
+        $mime = (string) ($upload['type'] ?? '');
+        $model = preg_match('/\.(stl|ply|glb|gltf|obj)$/i', $name) && in_array($mime, ['', 'application/octet-stream', 'model/stl', 'model/gltf-binary', 'model/gltf+json', 'model/obj'], true);
+        if (!preg_match('#^(image/(png|jpeg|webp|gif)|audio/(mpeg|mp4|ogg|wav|webm)|video/(mp4|webm|ogg)|application/pdf)$#i', $mime) && !$model) nx_reply(400, ['error' => 'Formato de arquivo não permitido.']);
+        if ($mime === '') $mime = 'application/octet-stream';
+        $id = (string) ($_POST['id'] ?? '');
+        if ($id === '') {
+            $random = bin2hex(random_bytes(16));
+            $id = substr($random, 0, 8) . '-' . substr($random, 8, 4) . '-4' . substr($random, 13, 3) . '-a' . substr($random, 17, 3) . '-' . substr($random, 20, 12);
+        }
+        $path = nx_file_path($id);
+        if (!is_file($path)) {
+            $tmp = $path . '.tmp';
+            if (!move_uploaded_file((string) $upload['tmp_name'], $tmp) || !rename($tmp, $path)) nx_reply(503, ['error' => 'Falha ao salvar arquivo.']);
+            @chmod($path, 0600);
+            file_put_contents($path . '.meta', json_encode(['name' => $name, 'type' => $mime]), LOCK_EX);
+        }
+        nx_reply(200, ['id' => $id, 'name' => $name, 'type' => $mime]);
+    }
+    $id = (string) ($_GET['id'] ?? '');
+    $path = nx_file_path($id);
+    if ($method === 'DELETE') {
+        nx_origin_guard();
+        @unlink($path); @unlink($path . '.meta');
+        nx_reply(200, ['deleted' => true]);
+    }
+    if ($method !== 'GET') nx_reply(405, ['error' => 'Método não permitido.']);
+    if (!is_file($path)) nx_reply(404, ['error' => 'Arquivo não encontrado.']);
+    $meta = json_decode((string) @file_get_contents($path . '.meta'), true);
+    header('Content-Type: ' . (is_array($meta) ? ($meta['type'] ?? 'application/octet-stream') : 'application/octet-stream'));
+    header('Content-Disposition: attachment');
+    header('Content-Length: ' . filesize($path));
+    readfile($path);
+    exit;
 }
 if ($route === 'calendar/events') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {

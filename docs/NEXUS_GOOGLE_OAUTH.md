@@ -4,7 +4,7 @@ O cliente OAuth deve ser do tipo **Aplicativo da Web**. Cadastre exatamente:
 
 - Origem JavaScript autorizada: `https://matheusfilgueiras.com`
 - URI de redirecionamento: `https://matheusfilgueiras.com/api/google/callback`
-- Escopos: `https://www.googleapis.com/auth/calendar.events` e `https://www.googleapis.com/auth/drive.file`
+- Escopos: `openid`, `email`, `https://www.googleapis.com/auth/calendar.events` e `https://www.googleapis.com/auth/drive.file`
 
 Ative as APIs **Google Calendar API** e **Google Drive API** no mesmo projeto. Se o aplicativo estiver em teste, adicione sua conta em **Público-alvo → Usuários de teste**.
 
@@ -28,4 +28,8 @@ O PHP procura esse arquivo em `dirname(__DIR__, 2)/.nexus-google-oauth.json` a p
 3. Autorize os dois escopos. O navegador volta para `/nexus/?google=connected`.
 4. Use **Carregar eventos** e **Criar evento** no Calendário. No painel Drive, use **Salvar backup no Drive** e **Ver arquivos**.
 
-Os tokens ficam somente na sessão PHP do navegador que autorizou a conta. Encerrar a sessão do navegador ou a expiração da sessão PHP pode exigir uma nova conexão. O backup Drive contém registros e configurações em JSON, mas não os anexos binários do IndexedDB.
+O NEXUS usa o identificador estável (`sub`) da conta Google para acessar os mesmos dados em outro computador ou celular. O refresh token, os dados do campus e as configurações ficam cifrados em `.nexus-private` fora de `public_html`. Os anexos ficam em pastas privadas associadas à conta. A chave `master.key` é gerada automaticamente nessa pasta e deve ser incluída no backup do servidor: perdê-la impede a leitura dos dados cifrados. A sessão do navegador guarda somente o login e um access token temporário. Em outro dispositivo, entre com **a mesma conta Google** para recuperar os dados.
+
+Na primeira conexão, os dados e arquivos locais do navegador são enviados ao servidor se a conta ainda não tiver dados remotos. Quando já houver dados no servidor, eles passam a ser a fonte principal. O navegador mantém apenas um cache para renderizar o campus e trabalhar enquanto a página está aberta. O painel de integração mostra se o salvamento no servidor foi concluído.
+
+O backup manual no Drive contém registros e configurações em JSON, mas não os anexos binários. O backup completo depende de guardar a pasta `.nexus-private` (incluindo `master.key`) fora do servidor. Em apps externos no modo **Teste**, o refresh token do Google pode expirar após sete dias; os dados no servidor permanecem e a conta pode ser conectada novamente.
